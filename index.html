@@ -213,12 +213,75 @@ select {border-color:#bdcdbf}
 }
 @media(min-width:681px) {.nav-short{display:none}}
 
+.workspace-bar {display:flex;align-items:center;justify-content:space-between;margin:0 0 13px;color:#4c675d;font-size:.88rem;font-weight:720}
+.workspace-bar .secondary {min-height:38px;padding:6px 12px;background:#f8fcf7}
+.sidebar .brand {margin-bottom:34px}
+.layout.sidebar-hidden {grid-template-columns:minmax(0,1fr)}
+.sidebar-hidden .sidebar {display:none}
+.setup-hero {position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,42%);min-height:174px;padding:30px 35px;isolation:isolate;align-items:center;background:linear-gradient(116deg,#10382f 10%,#195743 64%,#2b7755)}
+.setup-hero > div:first-child {z-index:1}
+.setup-hero h1 {margin-bottom:10px}
+.study-photo {position:absolute;inset:0 0 0 48%;z-index:0;background:center right 28% / cover no-repeat url('study-desk.webp');opacity:.93}
+.study-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#195743 0%,transparent 46%);}
+#setup {background:linear-gradient(140deg,#fffefb,#f8fcf8)}
+.subjects {margin-top:0}
+.subjects legend {font-size:1.1rem;letter-spacing:-.02em}
+.subject {min-height:62px}
+.setup-grid {grid-template-columns:minmax(0,1fr) 285px}
+.exam-facts {display:flex;align-items:center;flex-wrap:wrap;gap:5px 11px;padding:9px 11px;background:#e8f4e8;border:1px solid #d4e8d4;border-radius:9px;font-size:.9rem}
+.exam-facts a {font-size:.8rem}
+.snapshot {background:linear-gradient(145deg,#fafff8,#e9f5e8)}
+.focus-line {margin:13px 0;color:var(--muted);font-size:.91rem}
+.focus-line strong,.focus-line span {display:block}
+.focus-line strong {color:var(--ink)}
+.analytics-layout {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.analytics-side {display:grid;gap:13px}
+.breakdown-head {display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}
+.breakdown-head h2 {margin:0}
+.breakdown-head label {display:flex;gap:6px;align-items:center;font-size:.87rem}
+.breakdown-head select {min-height:38px;font-size:.9rem;padding:7px 8px}
+.topic-table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;table-layout:auto;font-size:.94rem}
+.topic-table th,.topic-table td {border-bottom:1px solid #dce8dd;padding:11px 7px;text-align:left;vertical-align:top}
+.topic-table th[scope=row] {width:52%;overflow-wrap:anywhere;font-weight:650}
+.topic-table thead {background:#eff7ef;color:#43644e}
+.topic-table td:last-child {min-width:72px}
+.topic-table progress {display:block;margin:4px 0 0;height:5px}
+.rate {font-weight:770;color:#14604b}
+.rate-low {color:#8d4434}
+.recent ul li {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.recent ul li div span {display:block;color:var(--muted);font-size:.84rem}
+.bank {display:block;margin:16px 0 0;padding:10px 0;border-color:var(--line);font-size:.85rem}
+.bank p {margin:7px 0 0}
+.bank summary {min-height:28px}
+.feedback-topic {font-size:.87rem;color:#3d6253}
+.feedback-topic strong {margin-right:5px}
+.recall-card {min-height:210px;background:linear-gradient(165deg,#fcfff9,#ebf6ec);border-color:#cbdecf}
+.recall-card .question {margin-block:24px}
+#timer {background:#dcefe1;border-radius:8px;padding:7px 10px;white-space:nowrap}
+@media(max-width:940px){.setup-grid,.analytics-layout{grid-template-columns:minmax(0,1fr)}.study-photo{inset-inline-start:55%}}
+@media(max-width:680px){
+ .workspace-bar{margin-bottom:9px}
+ .workspace-bar .secondary{min-height:36px}
+ .workspace-bar span{display:none}
+ .sidebar-hidden .content {padding-bottom:30px}
+ .setup-hero {min-height:146px;padding:19px 16px;grid-template-columns:minmax(0,1fr)}
+ .setup-hero > div:first-child {max-width:75%}
+ .study-photo{inset-inline-start:45%;opacity:.68}
+ .study-photo::after{background:linear-gradient(90deg,#195743 0%,transparent 72%)}
+ .setup-hero h1{font-size:2.5rem}
+ .setup-hero p{font-size:.92rem}
+ .exam-facts {grid-column:1/-1}
+ .topic-table {font-size:.8rem}
+ .topic-table th,.topic-table td{padding:8px 4px}
+ .topic-table td:last-child{min-width:52px}
+}
+
 </style>
 
 </head>
 <body>
 <div class="layout">
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
   <a class="brand" href="./" aria-label="LEPT Review Room home"><span class="brand-mark" aria-hidden="true">LR</span><span>LEPT Review Room</span></a>
   <nav aria-label="Study modes" id="navigation">
     <button class="nav active" data-mode="drill" aria-current="page"><span aria-hidden="true">◉</span><b class="nav-long">Practice drills</b><b class="nav-short">Drills</b></button>
@@ -226,13 +289,13 @@ select {border-color:#bdcdbf}
     <button class="nav" data-mode="flash"><span aria-hidden="true">▱</span><b class="nav-long">Flashcards</b><b class="nav-short">Flashcards</b></button>
     <button class="nav progress-link" data-mode="progress"><span aria-hidden="true">◫</span><b class="nav-long">My progress</b><b class="nav-short">Progress</b></button>
   </nav>
-  <p class="sidebar-note">9,030 questions across 4 sections</p>
+
 </aside>
 <main id="main">
   <div class="content">
+<div class="workspace-bar"><button type="button" id="sidebar-toggle" class="secondary" aria-controls="sidebar">Hide menu</button><span>LEPT Review Room</span></div>
 <div id="view"></div>
-<section class="bank" aria-label="Question bank"><p id="bank-status" role="status">Loading the question bank…</p>
-<input class="sr-only" type="file" id="bank-picker" accept=".csv,text/csv"><label class="secondary" for="bank-picker">Import another CSV</label></section>
+<details class="bank"><summary>Question bank settings</summary><p id="bank-status" role="status">Loading…</p><input class="sr-only" type="file" id="bank-picker" accept=".csv,text/csv"><label class="secondary" for="bank-picker">Import a different CSV</label></details>
 </div>
   <p class="sr-only" id="announce" role="status"></p>
 </main>
@@ -241,9 +304,9 @@ select {border-color:#bdcdbf}
 'use strict';
 const sections = { GE: ['General Education',2030], PE: ['Professional Education',1000], EN: ['English Majorship',4400], SS: ['Social Science',1600] };
 const modes = {
-  drill: ['Practice drills','Work through multiple-choice questions with feedback after each answer.','Choose a section and topic. Check the explanation and source as you go.'],
-  mock: ['Mock tests','Answer a set of questions and see your score when you submit.','Move between questions freely. Answers and explanations appear after submission.'],
-  flash: ['Flashcards','Try to recall the answer, reveal it, then mark how well you knew it.','Choose a topic or study missed questions from previous sessions.']
+  drill: ['Drills','Immediate feedback after each answer.'],
+  mock: ['Mock test','Timed practice. Answers and explanations appear after submission.'],
+  flash: ['Flashcards','Recall a fact before revealing the answer.']
 };
 const view = document.querySelector('#view');
 const nav = document.querySelector('#navigation');
@@ -264,6 +327,87 @@ try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
   if (saved && Array.isArray(saved.history) && saved.missed && typeof saved.missed === 'object') progress = saved;
 } catch { storageAvailable = false; }
+
+const examMinutes = {GE:120, PE:180, EN:210, SS:210};
+const examProgram = 'https://prc.gov.ph/sites/default/files/SEptember%202026%20LEPT%20Program%20final.pdf';
+const mockKey = 'lept-active-mock-v2';
+const sidebarButton = document.querySelector('#sidebar-toggle');
+const layout = document.querySelector('.layout');
+try { layout.classList.toggle('sidebar-hidden',localStorage.getItem('lept-sidebar-hidden')==='1'); } catch {}
+function syncSidebar() {
+  const hidden=layout.classList.contains('sidebar-hidden');
+  sidebarButton.textContent=hidden?'Show menu':'Hide menu';
+  sidebarButton.setAttribute('aria-expanded',String(!hidden));
+}
+syncSidebar();
+sidebarButton.addEventListener('click',()=>{
+  layout.classList.toggle('sidebar-hidden');
+  syncSidebar();
+  try {localStorage.setItem('lept-sidebar-hidden',layout.classList.contains('sidebar-hidden')?'1':'0');} catch {}
+});
+if (!progress.topicStats || typeof progress.topicStats!=='object') progress.topicStats={};
+function accuracy(correct,attempts) {
+  return attempts ? Math.round(correct*100/attempts)+'%' : '—';
+}
+function topicPerformance(section='') {
+  return Object.entries(progress.topicStats).filter(([id,stat])=>
+    (!section||id.startsWith(section+'-'))&&stat.attempts>0).map(([id,stat])=>({
+    id,...stat, percent:Math.round(stat.correct*100/stat.attempts)
+  }));
+}
+function collectAttempt(question, correct) {
+  const stat=Object.hasOwn(progress.topicStats,question.topicId) ? progress.topicStats[question.topicId] : {name:question.topic,attempts:0,correct:0,recent:[]};
+  stat.attempts++;
+  stat.correct+=Number(correct);
+  stat.recent=[...stat.recent,Number(correct)].slice(-20);
+  progress.topicStats[question.topicId]=stat;
+}
+function sampleQuestions(rows,count) {
+  const sizes=new Map();
+  rows.forEach(row=>sizes.set(row[1],(sizes.get(row[1])||0)+1));
+  // Exponential random ranks provide weighted sampling without replacement.
+  const randomRanked=rows.map(row=>{
+    const latest=progress.topicStats[row[1]]?.recent || [];
+    const incorrect=latest.length-latest.reduce((sum,v)=>sum+v,0);
+    const weakness=(incorrect+1)/(latest.length+3);
+    const topicWeight=(1+3*weakness)/sizes.get(row[1]);
+    const weight=topicWeight*(progress.missed[row[0]]?1.6:1);
+    return [row,-Math.log(1-Math.random())/weight];
+  }).sort((a,b)=>a[1]-b[1]);
+  const firstByTopic=new Map();
+  for (const [row] of randomRanked) if(!firstByTopic.has(row[1])) firstByTopic.set(row[1],row);
+  const coverage=count>=firstByTopic.size*3 ? [...firstByTopic.values()] : [];
+  const picked=new Set(coverage.map(row=>row[0]));
+  for (const [row] of randomRanked) {
+    if (coverage.length>=count) break;
+    if (picked.has(row[0])) continue;
+    coverage.push(row);
+  }
+  return mix(coverage);
+}
+function isRecallCard(row) {
+  const stem=row[3].trim();
+  const answer=row[4+letters.indexOf(row[8])]?.trim() || '';
+  const asksFact=/^(?:who\b|when (?:was|were|did|does|is)\b|where (?:was|were|did|does|is)\b|sino\b|kailan\b|saan\b|what (?:is|was|are|year|date|term|word|title|name|country|city|law|republic act|does [\w-]+ stand for)\b|which (?:term|word|date|year|city|country|mountain|river|island|region|continent|ocean|sea|place|capital|province|agreement|treaty|constitution|institution|body|organization|law|republic act|title|person|author|scientist|figure|event|work|poem|novel|[\w-]+ (?:writer|author|scientist|educator|artist|sculptor|president))\b|ano ang\b|aling (?:salita|batas|taon|lungsod|bansa)\b)/iu;
+  const optionReference=/_{2,}|\.{3,}|\b(?:of the following|the following statements|which option|which answer|both [ab] and [cd]|all of the above|none of the above|ayon sa mga sumusunod|sa sumusunod|sa mga sumusunod|best (?:option|response|action|strategy)|(?:word|sentence|phrase|example) (?:ends|starts|contains|shows|illustrates|demonstrates)|most appropriate|should (?:a|the|you)|what (?:would|should))\b/iu;
+  return stem.endsWith('?')&&asksFact.test(stem)&&!optionReference.test(stem)&&
+    !optionReference.test(answer)&&/\p{L}|\d/u.test(answer)&&answer.length<=105&&answer.split(/\s+/u).length<=12;
+}
+function persistMock() {
+  if (session?.mode!=='mock'||session.finished) return;
+  try {localStorage.setItem(mockKey,JSON.stringify(session));} catch {}
+}
+function clearMock() {
+  try {localStorage.removeItem(mockKey);} catch {}
+}
+function useNavigation() {
+  for (const button of nav.querySelectorAll('button')) {
+    const active=button.dataset.mode===mode;
+    button.classList.toggle('active',active);
+    if (active) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+}
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const number = value => format.format(value);
@@ -292,15 +436,11 @@ function replace(html, focus = true) {
   if (focus) focusHeading();
 }
 function setMode(next) {
-  if (session && !session.finished && !window.confirm('Leave this session? Your answers from this session will be cleared.')) return;
-  session = null;
-  mode = next;
-  for (const button of nav.querySelectorAll('button')) {
-    const active = button.dataset.mode === mode;
-    button.classList.toggle('active',active);
-    if (active) button.setAttribute('aria-current','page');
-    else button.removeAttribute('aria-current');
-  }
+  if (session && !session.finished && !window.confirm('End this session and discard these responses?')) return;
+  if (session?.mode==='mock'&&!session.finished) clearMock();
+  session=null;
+  mode=next;
+  useNavigation();
   if (next === 'progress') showProgress();
   else showSetup();
 }
@@ -309,70 +449,77 @@ nav.addEventListener('click',event => {
   if (button) setMode(button.dataset.mode);
 });
 function showSetup(focus = true) {
-  const [title, description] = modes[mode];
-  const amounts = mode === 'mock' ? [10,25,50,100,150] : [5,10,20,30,50];
-  const missedCount = Object.keys(progress.missed).length;
-  const hasBank = data.size > 0;
-  replace(`<header class="hero setup-hero"><div><p class="eyebrow">LET / LEPT review</p><h1>${title}</h1><p>${description}</p></div><div class="hero-count"><strong>9,030</strong><span>questions in the bank</span></div></header>
+  const [title,description]=modes[mode];
+  const flash=mode==='flash';
+  const mock=mode==='mock';
+  const amounts=[5,10,20,30,50];
+  const missedCount=Object.keys(progress.missed).length;
+  const topicStats=topicPerformance(selectedSection);
+  const weakest=[...topicStats].sort((a,b)=>a.percent-b.percent||b.attempts-a.attempts)[0];
+  const attempts=topicStats.reduce((sum,stat)=>sum+stat.attempts,0);
+  const correct=topicStats.reduce((sum,stat)=>sum+stat.correct,0);
+  replace(`<header class="hero setup-hero"><div><h1>${title}</h1><p>${description}</p></div><div class="study-photo" aria-hidden="true"></div></header>
     <div class="setup-grid">
-      <form id="setup" class="panel"><h2>Set up your session</h2>
+      <form id="setup" class="panel">
         <fieldset class="subjects"><legend>Section</legend><div class="subject-grid">
-          ${Object.entries(sections).map(([key,[name,count]]) => `<label class="subject"><input class="sr-only" type="radio" name="section" value="${key}" ${key===selectedSection?'checked':''}><span class="subject-code" aria-hidden="true">${key}</span><span class="subject-label">${name}<small>${number(count)} questions</small></span></label>`).join('')}
+          ${Object.entries(sections).map(([key,[name]])=>`<label class="subject"><input class="sr-only" type="radio" name="section" value="${key}" ${key===selectedSection?'checked':''}><span class="subject-code" aria-hidden="true">${key}</span><span class="subject-label">${name}</span></label>`).join('')}
         </div></fieldset>
         <div class="fields">
           <label class="field">Topic<select name="topic"><option value="">All topics</option></select></label>
-          <label class="field">${mode==='flash'?'Cards':'Questions'}<select name="amount">${amounts.map(value => `<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>
-          ${mode==='mock'?'<label class="field">Time limit<select name="minutes"><option value="0">Untimed</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">120 minutes</option></select></label>':''}
-          ${mode==='flash'?`<label class="field wide"><span><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed questions only (${number(missedCount)})</span></label>`:''}
+          ${mock?`<div class="exam-facts" aria-live="polite"><span>150 questions</span><strong id="exam-duration"></strong><a href="${examProgram}" target="_blank" rel="noopener noreferrer">PRC schedule</a></div>`:`<label class="field">${flash?'Cards':'Questions'}<select name="amount">${amounts.map(value=>`<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>`}
+          ${flash?`<label class="field wide"><span><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed cards only</span></label>`:''}
         </div>
-        <div class="actions"><button class="action" type="submit" ${hasBank?'':'disabled'}>Start ${mode==='mock'?'mock test':mode==='flash'?'flashcards':'drill'}</button></div>
+        <div class="actions"><button class="action" type="submit" ${data.size?'':'disabled'}>Start ${mock?'mock test':flash?'flashcards':'drill'}</button></div>
         <p class="error" id="setup-error" role="alert"></p>
       </form>
-      <aside class="side-card"><h2>Your study record</h2><div class="progress-counts"><div><strong>${number(progress.history.length)}</strong>Sessions</div><div><strong>${number(missedCount)}</strong>To revisit</div></div><button class="secondary" data-action="progress">View progress</button></aside>
+      <aside class="side-card snapshot"><h2>Performance</h2><div class="progress-counts"><div><strong>${accuracy(correct,attempts)}</strong>Accuracy</div><div><strong>${number(attempts)}</strong>Answered</div></div>
+      <p class="focus-line">${weakest?`<strong>Focus next</strong><span>${escape(weakest.name)}</span>`:'Complete a drill or mock test to see your strongest and weakest topics.'}</p><button class="secondary" data-action="progress">See topic breakdown</button></aside>
     </div>`,focus);
-  const form = view.querySelector('#setup');
-  const fillTopics = () => {
-    form.elements.topic.innerHTML = '<option value="">All topics</option>' +
-      (topics[form.elements.section.value] || []).map(([id,name]) => `<option value="${escape(id)}">${escape(name)}</option>`).join('');
+  const form=view.querySelector('#setup');
+  const fillTopics=()=>{
+    const section=form.elements.section.value;
+    const usable=data.get(section) || [];
+    const eligible=flash?new Set(usable.filter(isRecallCard).map(row=>row[1])):null;
+    form.elements.topic.innerHTML='<option value="">All topics</option>' + (topics[section] || [])
+      .filter(([id])=>!eligible||eligible.has(id)).map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
+    if (mock) {
+      const total=examMinutes[section];
+      form.querySelector('#exam-duration').textContent=`${Math.floor(total/60)} hr${total%60?` ${total%60} min`:''}`;
+    }
   };
-  form.addEventListener('change',event => {
+  form.addEventListener('change',event=>{
     if (event.target.name==='section') {
       selectedSection=form.elements.section.value;
-      fillTopics();
+      showSetup(false);
+      view.querySelector('input[name="section"]:checked').focus({preventScroll:true});
     }
   });
   fillTopics();
-  form.addEventListener('submit',async event => {
+  form.addEventListener('submit',event=>{
     event.preventDefault();
-    const submit = form.querySelector('button[type="submit"]');
-    const error = form.querySelector('#setup-error');
-    const settings = Object.fromEntries(new FormData(form));
-    const activeMode = mode;
-    submit.disabled = true;
-    error.textContent = '';
-    say('Loading questions.');
-    try {
-      if (!data.has(settings.section)) throw new Error('Import the question bank first.');
-      if (!form.isConnected || mode !== activeMode) return;
-      const available = data.get(settings.section).filter(row => (!settings.topic || row[1]===settings.topic) && (!settings.missed || progress.missed[row[0]]));
-      if (!available.length) {
-        error.textContent = 'No missed questions in this selection. Pick another section or topic, or clear the missed questions filter.';
-        return;
-      }
-      const questions = mix(available).slice(0,Number(settings.amount)).map(row => ({
-        id:row[0], topic:row[2], stem:row[3], choices:mix(row.slice(4,8).map((text,i) => ({text,correct:letters[i]===row[8]}))),
-        rationale:row[9], reference:row[10]
-      }));
-      const minutes = Number(settings.minutes) || 0;
-      session = {mode, section:settings.section, questions, index:0, answers:Array(questions.length).fill(null),
-        revealed:false, finished:false, deadline:minutes ? Date.now()+minutes*60000 : 0};
-      showQuestion();
-      say(`Session ready. ${questions.length} questions.`);
-    } catch {
-      error.textContent = 'The questions could not load. Please try again.';
-    } finally { submit.disabled = false; }
+    const error=form.querySelector('#setup-error');
+    const settings=Object.fromEntries(new FormData(form));
+    const pool=data.get(settings.section);
+    if (!pool) return;
+    const available=pool.filter(row=>(!settings.topic||row[1]===settings.topic)&&(!flash||isRecallCard(row))&&(!settings.missed||progress.missed[row[0]]));
+    if (mock&&available.length<150) {
+      error.textContent='This topic has fewer than 150 questions. Choose All topics or use Drills.';
+      return;
+    }
+    if (!available.length) {
+      error.textContent='No eligible cards for this selection. Try another topic or clear the missed filter.';
+      return;
+    }
+    const questions=sampleQuestions(available,mock?150:Number(settings.amount)).map(row=>({
+      id:row[0],topicId:row[1],topic:row[2],stem:row[3],rationale:row[9],reference:row[10],
+      ...(flash?{answer:row[4+letters.indexOf(row[8])]}:{choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))})
+    }));
+    session={mode,section:settings.section,questions,index:0,answers:Array(questions.length).fill(null),
+      revealed:false,finished:false,deadline:mock?Date.now()+examMinutes[settings.section]*60000:0};
+    showQuestion();
   });
 }
+
 function sources(value) {
   return value.split(/\s*\|\s*|;\s*(?=https?:\/\/)/).map((part,i) => {
     try {
@@ -383,10 +530,13 @@ function sources(value) {
   }).join('');
 }
 function explanation(question, label, detail = true) {
-  const index = question.choices.findIndex(choice => choice.correct);
-  return `<div class="feedback" aria-live="polite"><p><strong>${escape(label)}</strong>${detail?` ${letters[index]}. ${escape(question.choices[index].text)}`:''}</p><p>${escape(question.rationale)}</p><p>${sources(question.reference)}</p></div>`;
+  const index = question.choices?.findIndex(choice => choice.correct);
+  const answer = question.answer ?? question.choices[index].text;
+  const prefix = question.choices ? letters[index]+'. ' : '';
+  return `<div class="feedback" aria-live="polite"><p><strong>${escape(label)}</strong>${detail?` ${escape(prefix+answer)}`:''}</p><p>${escape(question.rationale)}</p><p class="feedback-topic"><strong>Topic</strong> ${escape(question.topic)}</p><p>${sources(question.reference)}</p></div>`;
 }
 function showQuestion(focus = true) {
+  persistMock();
   const {questions,index,answers,revealed} = session;
   const current = questions[index];
   const selected = answers[index];
@@ -394,7 +544,7 @@ function showQuestion(focus = true) {
   const flash = mode==='flash';
   const mock = mode==='mock';
   const locked = !mock && selected!==null;
-  const choiceMarkup = flash ? `<ol class="flash-options" type="A">${current.choices.map(choice => `<li>${escape(choice.text)}</li>`).join('')}</ol>` :
+  const choiceMarkup = flash ? '' :
     `<div class="options" aria-label="Answer choices">${current.choices.map((choice,i) => `<button type="button" class="option ${locked&&choice.correct?'correct':locked&&i===selected?'wrong':''}" data-choice="${i}" aria-pressed="${selected===i}" ${locked?'disabled':''}><span class="letter">${letters[i]}</span><span>${escape(choice.text)}</span>${locked&&choice.correct?'<span class="option-status">Correct</span>':locked&&i===selected?'<span class="option-status">Your answer</span>':''}</button>`).join('')}</div>`;
   let controls;
   if (flash) controls = revealed
@@ -405,7 +555,7 @@ function showQuestion(focus = true) {
   replace(`<section class="study-session"><div class="session-heading"><h1>${modes[mode][0]}</h1><button class="secondary" data-action="leave">End session</button></div>
     <div class="session-meter"><p>${sections[session.section][0]} · ${flash?'Card':'Question'} ${index+1} of ${questions.length}${mock?` · ${answered} answered`:''} </p>${session.deadline?'<span id="timer"></span>':''}</div>
     <progress max="${questions.length}" value="${answered}" aria-label="Questions answered"></progress>
-    <article class="panel"><p class="topic-context">${escape(current.topic)}</p><h2 class="question">${escape(current.stem)}</h2>${choiceMarkup}
+    <article class="panel ${flash?'recall-card':''}"><h2 class="question">${escape(current.stem)}</h2>${choiceMarkup}
     ${flash&&revealed?explanation(current,'Answer:'):locked?explanation(current,current.choices[selected].correct?'Correct.':'Correct answer:',!current.choices[selected].correct):''}
     <div class="actions session-actions">${controls}${mock?`<label class="mock-jump">Go to <select id="mock-jump" aria-label="Go to question">${questions.map((_,i)=>`<option value="${i}" ${i===index?'selected':''}>${i+1}${answers[i]!==null?' · answered':''}</option>`).join('')}</select></label>`:''}</div></article></section>`,focus);
   updateTimer();
@@ -417,9 +567,18 @@ function isCorrect(session,index) {
 function finish(reason = '') {
   if (!session || session.finished) return;
   session.finished = true;
+  if (session.mode==='mock') clearMock();
+  const sectionTopics={};
   const missed = session.questions.filter((_,i) => !isCorrect(session,i));
   session.questions.forEach((q,i) => {
-    if (isCorrect(session,i)) delete progress.missed[q.id];
+    const result=isCorrect(session,i);
+    if (session.answers[i]!==null && session.mode!=='flash') {
+      collectAttempt(q,result);
+      const stat=sectionTopics[q.topicId] ||= {name:q.topic,attempts:0,correct:0};
+      stat.attempts++;
+      stat.correct+=Number(result);
+    }
+    if (result) delete progress.missed[q.id];
     else if (session.answers[i]!==null || session.mode==='mock') progress.missed[q.id] = true;
   });
   const score = session.questions.length-missed.length;
@@ -438,23 +597,57 @@ function finish(reason = '') {
    <div class="stat"><strong>${Math.round(100*score/total)}%</strong>${mode==='flash'?'Recall':'Score'}</div>
    <div class="stat"><strong>${missed.length}</strong>To review</div></div>
    <div class="actions"><button class="action" data-action="restart">New session</button><button class="secondary" data-action="progress">My progress</button></div>
+   ${Object.keys(sectionTopics).length?`<h2 class="spaced">This session by topic</h2>${topicTable(Object.entries(sectionTopics).map(([id,stat])=>({id,...stat,percent:Math.round(stat.correct*100/stat.attempts)})))}`:''}
    ${missed.length?`<h2 class="spaced">Review ${missed.length} ${plural(missed.length,'question')}</h2>${review}`:''}
    ${storageAvailable?'':'<p class="error">This browser blocked progress storage.</p>'}</div></section>`);
 }
-function showProgress() {
-  const recent = progress.history.slice(0,15);
-  const rows = recent.map(r => `<li><strong>${escape(modes[r.mode]?.[0])}</strong> · ${escape(sections[r.section]?.[0])}<br><span class="muted">${r.score} / ${r.total} · ${escape(new Date(r.date).toLocaleDateString('en-PH'))}</span></li>`).join('');
-  replace(`<header class="hero"><h1>My progress</h1><p>See your recent sessions and revisit the questions you missed.</p></header>
-   <div class="panel"><div class="stats"><div class="stat"><strong>${number(progress.history.length)}</strong>Saved sessions</div><div class="stat"><strong>${number(Object.keys(progress.missed).length)}</strong>Questions to revisit</div></div>
-   <p class="muted">${storageAvailable?'Progress is stored in this browser.':'This browser blocked progress storage.'}</p>
-   <h2>Recent sessions</h2>${rows?`<ul class="history">${rows}</ul>`:'<p class="muted">Complete a session to see it here.</p>'}<div class="actions"><button class="action" data-action="flash">Open flashcards</button></div></div>`);
+let dashboardSection='';
+function topicTable(stats) {
+  const ordered=[...stats].sort((a,b)=>a.percent-b.percent||b.attempts-a.attempts);
+  return `<div class="topic-table-wrap"><table class="topic-table"><thead><tr><th scope="col">Topic</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Accuracy</th></tr></thead><tbody>
+    ${ordered.map(stat=>`<tr><th scope="row">${escape(stat.name)}</th><td>${number(stat.correct)}</td><td>${number(stat.attempts-stat.correct)}</td><td><span class="rate ${stat.percent<60?'rate-low':''}">${stat.percent}%</span><progress max="100" value="${stat.percent}" aria-label="${escape(stat.name)} accuracy"></progress></td></tr>`).join('')}
+    </tbody></table></div>`;
 }
+function showProgress(focus=true) {
+  const stats=topicPerformance(dashboardSection);
+  const ready=stats.filter(stat=>stat.attempts>=3);
+  const ordered=[...ready].sort((a,b)=>a.percent-b.percent||b.attempts-a.attempts);
+  const total=stats.reduce((sum,stat)=>sum+stat.attempts,0);
+  const correct=stats.reduce((sum,stat)=>sum+stat.correct,0);
+  const strongest=ordered.at(-1);
+  const focusTopic=ordered[0];
+  const recent=progress.history.slice(0,10);
+  const recentRows=recent.map(r=>`<li><div><strong>${escape(modes[r.mode]?.[0])}</strong><span>${escape(sections[r.section]?.[0])}</span></div><span>${number(r.score)} / ${number(r.total)}</span></li>`).join('');
+  replace(`<header class="hero setup-hero"><div><h1>Progress</h1><p>Use your results to decide what to review next.</p></div><div class="study-photo" aria-hidden="true"></div></header>
+    <div class="analytics-layout">
+      <section class="panel"><div class="breakdown-head"><h2>Topic accuracy</h2><label>Section <select id="stats-section"><option value="">All sections</option>${Object.entries(sections).map(([key,[name]])=>`<option value="${key}" ${dashboardSection===key?'selected':''}>${name}</option>`).join('')}</select></label></div>
+        <div class="stats"><div class="stat"><strong>${accuracy(correct,total)}</strong>Accuracy</div><div class="stat"><strong>${number(correct)}</strong>Correct</div><div class="stat"><strong>${number(total-correct)}</strong>Wrong</div></div>
+        ${stats.length?topicTable(stats):'<p class="muted">Topic stats start with your next completed drill or mock test.</p>'}
+      </section>
+      <aside class="analytics-side">
+        <section class="side-card"><h2>What to review</h2>${focusTopic?`<p class="focus-line"><strong>Focus next</strong><span>${escape(focusTopic.name)} · ${focusTopic.percent}%</span></p>`:'<p>Answer at least 3 questions in a topic to see a recommendation.</p>'}
+        ${strongest&&strongest.id!==focusTopic?.id?`<p class="focus-line"><strong>Strongest topic</strong><span>${escape(strongest.name)} · ${strongest.percent}%</span></p>`:''}
+        ${stats.length?'<p>Recent mistakes get extra weight in future practice.</p>':''}</section>
+        <section class="panel recent"><h2>Recent sessions</h2>${recentRows?`<ul class="history">${recentRows}</ul>`:'<p class="muted">No completed sessions yet.</p>'}</section>
+      </aside>
+    </div>`,focus);
+  view.querySelector('#stats-section').addEventListener('change',event=>{
+    dashboardSection=event.target.value;
+    showProgress(false);
+    view.querySelector('#stats-section').focus({preventScroll:true});
+  });
+}
+
 function updateTimer() {
   if (!session?.deadline || session.finished) return;
   const seconds = Math.max(0,Math.ceil((session.deadline-Date.now())/1000));
   if (!seconds) { finish('Time expired. Your test was submitted.'); return; }
   const timer = view.querySelector('#timer');
-  if (timer) timer.textContent = ` · Time left ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+  if (timer) {
+    const hours=Math.floor(seconds/3600);
+    const minutes=Math.floor(seconds/60)%60;
+    timer.textContent=`Time left ${hours}:${String(minutes).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+  }
 }
 setInterval(updateTimer,1000);
 view.addEventListener('change',event => {
@@ -552,7 +745,7 @@ function localBank(action, value) {
     };
   });
 }
-function activateBank(csv, status = '9,030 questions loaded from this browser.') {
+function activateBank(csv, status = 'Ready.') {
   const grouped=makeBank(csv);
   const nextTopics={};
   for (const [key,rows] of grouped) {
@@ -576,7 +769,21 @@ picker.addEventListener('change',async ()=>{
   } catch(error) {bankStatus.textContent=error.message || 'The file could not be read.';}
   finally {picker.disabled=false;picker.value='';}
 });
-showSetup(false);
+function restoreMock() {
+  try {
+    const active=JSON.parse(localStorage.getItem(mockKey)||'null');
+    if (active?.mode!=='mock'||active.finished||!examMinutes[active.section]||
+        active.questions?.length!==150||active.answers?.length!==150||
+        !Number.isFinite(active.deadline)||!Number.isInteger(active.index)||active.index<0||active.index>=150) return false;
+    session=active;
+    mode='mock';
+    selectedSection=active.section;
+    useNavigation();
+    showQuestion(false);
+    return true;
+  } catch {return false;}
+}
+if (!restoreMock()) showSetup(false);
 async function loadDefaultBank() {
   let saved;
   try { saved=await localBank('get'); } catch {}
@@ -588,7 +795,7 @@ async function loadDefaultBank() {
     const response=await fetch('./LEPT_Website_Question_Bank.csv');
     if (!response.ok) throw new Error('Question bank unavailable.');
     const csv=await response.text();
-    if (!data.size) activateBank(csv,'9,030 questions ready.');
+    if (!data.size) activateBank(csv,'Ready.');
   } catch {
     if (!data.size) bankStatus.textContent='The bank could not load. Reload this page or choose your CSV.';
   }
