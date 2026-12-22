@@ -287,6 +287,37 @@ select {border-color:#bdcdbf}
   .mock-topic-table {font-size:.8rem}
   .mock-topic-table th[scope=row] {width:37%}
 }
+
+.progress-panel {margin-top:16px}
+.mock-history-picker {max-width:36rem}
+#saved-mock-result .mock-breakdown {margin-top:14px}
+#saved-mock-result > p {margin-top:12px}
+.trend-table th,.trend-table td {overflow-wrap:anywhere}
+.trend-table th[scope=row] {width:42%}
+.trend-table td small {display:block;color:var(--muted);font-size:.8rem}
+.trend-up {color:#136046;font-weight:750}
+.trend-down {color:#8f4036;font-weight:750}
+@media(max-width:680px) {
+  .trend-table td small {font-size:.74rem}
+  .trend-table td:last-child {min-width:0}
+}
+
+.session-tools,.button-row {display:flex; flex-wrap:wrap; gap:8px}
+#flag-dialog {width:min(92vw,480px);max-height:85dvh;border:1px solid var(--line);border-radius:16px;padding:19px;background:var(--paper);color:var(--ink)}
+#flag-dialog::backdrop {background:#17352ccc}
+#flag-dialog .field+.field {margin-top:12px}
+#flag-dialog textarea {font:inherit;border:1px solid #bdcbe0;border-radius:8px;padding:9px;resize:vertical}
+.flash-tools label {display:block; margin-top:8px}
+.flash-tools input {accent-color:var(--blue)}
+.focus-button {margin-bottom:8px;width:100%}
+.flag-list {padding:0;list-style:none;margin:0}
+.flag-list li {display:flex;align-items:start;justify-content:space-between;gap:9px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.flag-list p {margin:4px 0 0;color:var(--muted)}
+.backup-label {cursor:pointer}
+#backup-picker:focus-visible+.backup-label {outline:3px solid #28846a;outline-offset:3px}
+#backup-status {margin-top:8px}
+#backup-status:empty {display:none}
+@media(max-width:680px) {.flag-list li{flex-direction:column}.session-tools{gap:5px}}
 </style>
 
 </head>
@@ -311,6 +342,12 @@ select {border-color:#bdcdbf}
   <p class="sr-only" id="announce" role="status"></p>
 </main>
 </div>
+<dialog id="flag-dialog" aria-labelledby="flag-heading"><form method="dialog">
+  <h2 id="flag-heading">Flag question</h2>
+  <label class="field">Reason<select id="flag-reason" name="reason"><option>Unclear wording</option><option>Disputed answer</option><option>Possible duplicate</option><option>Revisit later</option></select></label>
+  <label class="field">Note (optional)<textarea id="flag-note" name="note" rows="3" maxlength="250"></textarea></label>
+  <div class="actions"><button type="button" class="secondary" data-remove-flag>Remove flag</button><button class="secondary" value="cancel">Cancel</button><button class="action" value="save">Save flag</button></div>
+</form></dialog>
 <script>
 'use strict';
 const sections = { GE: ['General Education',2030], PE: ['Professional Education',1000], EN: ['English Majorship',4400], SS: ['Social Science',1600] };
@@ -447,6 +484,166 @@ function useNavigation() {
   }
 }
 
+const flagReasons=['Unclear wording','Disputed answer','Possible duplicate','Revisit later'];
+const reviewIntervals=[1,3,7,14,30];
+const reviewDay=24*60*60*1000;
+let bankIndex=new Map();
+let activeRecommendation=null;
+let viewedMock=null;
+let activeFlagId='';
+progress.flags ||= {};
+progress.cards ||= {};
+
+function launchSession(rows,section,nextMode=mode,kind='') {
+  if (!rows.length) return;
+  mode=nextMode;
+  selectedSection=section;
+  useNavigation();
+  const questions=rows.map(row=>({
+    id:row[0],topicId:row[1],topic:row[2],stem:row[3],rationale:row[9],reference:row[10],
+    ...(mode==='flash'?{answer:row[4+letters.indexOf(row[8])]}:{choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))})
+  }));
+  session={mode,kind,section,questions,index:0,answers:Array(questions.length).fill(null),
+    revealed:false,finished:false,deadline:mode==='mock'?Date.now()+examMinutes[section]*60000:0};
+  showQuestion();
+}
+function retryMock(mock) {
+  if(!mock?.retryIds?.length) return;
+  const rows=mock.retryIds.map(id=>bankIndex.get(id)).filter(item=>item?.section===mock.section).map(item=>item.row);
+  launchSession(mix(rows),mock.section,'drill','mockRetry');
+}
+function recommendDrill(section='') {
+  const priorities=topicPerformance(section).filter(x=>x.attempts>=3).map(stat=>{
+    const recent=progress.topicStats[stat.id].recent;
+    const misses=recent.length-recent.reduce((sum,x)=>sum+x,0);
+    return {id:stat.id,name:stat.name,misses,priority:misses/(recent.length+2)};
+  }).filter(item=>item.misses>0).sort((a,b)=>b.priority-a.priority||b.misses-a.misses);
+  if(!priorities.length)return null;
+  const sectionKey=priorities[0].id.slice(0,2);
+  return {section:sectionKey,topics:priorities.filter(item=>item.id.startsWith(sectionKey+'-')).slice(0,3)};
+}
+function startRecommended() {
+  if(!activeRecommendation)return;
+  const {section,topics:focus}=activeRecommendation;
+  const ids=new Set(focus.map(item=>item.id));
+  const pool=(data.get(section)||[]).filter(row=>ids.has(row[1]));
+  launchSession(sampleQuestions(pool,10),section,'drill','recommended');
+}
+function gradeCard(id,knew,now=Date.now()) {
+  const step=knew?Math.min((progress.cards[id]?.step??-1)+1,reviewIntervals.length-1):-1;
+  progress.cards[id]={step,due:now+(step<0?10*60*1000:reviewIntervals[step]*reviewDay)};
+}
+function flashQueue(rows,now=Date.now()) {
+  const due=[], fresh=[], later=[];
+  for(const row of rows) {
+    const existing=progress.cards[row[0]];
+    if(!existing)fresh.push(row);
+    else (existing.due<=now?due:later).push(row);
+  }
+  due.sort((a,b)=>progress.cards[a[0]].due-progress.cards[b[0]].due);
+  return {due,fresh,later};
+}
+function selectFlashcards(rows,count,includeLater=false,now=Date.now()) {
+  const {due,fresh,later}=flashQueue(rows,now);
+  const ordered=[...due,...sampleQuestions(fresh,count)];
+  if(includeLater)ordered.push(...sampleQuestions(later,count));
+  return ordered.slice(0,count);
+}
+function countDueCards(section) {
+  return flashQueue((data.get(section)||[]).filter(isRecallCard)).due.length;
+}
+function openFlag() {
+  const current=session?.questions[session.index];
+  if(!current)return;
+  activeFlagId=current.id;
+  const dialog=document.querySelector('#flag-dialog');
+  const existing=progress.flags[current.id];
+  dialog.querySelector('#flag-reason').value=existing?.reason||flagReasons[0];
+  dialog.querySelector('#flag-note').value=existing?.note||'';
+  dialog.querySelector('[data-remove-flag]').hidden=!existing;
+  dialog.showModal();
+}
+function refreshFlagButton() {
+  const button=view.querySelector('[data-action="flag"]');
+  if(button)button.textContent=progress.flags[session.questions[session.index].id]?'Flagged':'Flag question';
+}
+const flagDialog=document.querySelector('#flag-dialog');
+flagDialog.addEventListener('submit',event=>{
+  if(event.submitter?.value!=='save')return;
+  const {reason,note}=Object.fromEntries(new FormData(event.target));
+  if (!activeFlagId||!flagReasons.includes(reason))return;
+  progress.flags[activeFlagId]={reason,note:note.trim().slice(0,250),date:new Date().toISOString()};
+  saveProgress();
+  refreshFlagButton();
+  say('Question flagged on this device.');
+});
+flagDialog.querySelector('[data-remove-flag]').addEventListener('click',()=>{
+  delete progress.flags[activeFlagId];
+  saveProgress();
+  refreshFlagButton();
+  flagDialog.close();
+});
+function flaggedPanel(section) {
+  const flagged=Object.entries(progress.flags).map(([id,flag])=>({id,flag,item:bankIndex.get(id)}))
+    .filter(entry=>entry.item&&(!section||entry.item.section===section))
+    .sort((a,b)=>b.flag.date.localeCompare(a.flag.date));
+  return flagged.length?`<ul class="flag-list">${flagged.map(({id,flag,item})=>`<li><div><strong>${escape(item.row[3])}</strong><p>${escape(flag.reason)}${flag.note?` · ${escape(flag.note)}`:''}</p></div>
+    <div class="button-row"><button class="secondary" data-action="flag-practice" data-id="${escape(id)}">Practice</button><button class="secondary" data-action="flag-remove" data-id="${escape(id)}" aria-label="Remove flag for ${escape(item.row[3])}">Remove</button></div></li>`).join('')}</ul>`
+    :'<p class="muted">Use Flag question during a session to save an item here.</p>';
+}
+function readBackup(text) {
+  const file=JSON.parse(text);
+  const state=file?.progress;
+  const error=()=>{throw Error('Choose a valid LEPT Review Room progress backup.');};
+  const record=obj=>obj&&typeof obj==='object'&&!Array.isArray(obj);
+  const int=(n,max=10_000_000)=>Number.isInteger(n)&&n>=0&&n<=max;
+  const date=value=>typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));
+  const safeId=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9-]{0,95}$/i.test(value)&&value!=='constructor'&&value!=='prototype';
+  const idMap=(value,check)=>record(value)&&Object.entries(value).every(([id,entry])=>safeId(id)&&check(entry));
+  const safeText=(value,max=250)=>typeof value==='string'&&value.length<=max;
+  const validBreakdown=(rows,entry)=>Array.isArray(rows)&&rows.length<=22&&rows.every(row=>
+    record(row)&&safeId(row.id)&&safeText(row.name,200)&&['total','correct','wrong','skipped'].every(k=>int(row[k],150))&&
+    row.total===row.correct+row.wrong+row.skipped)&&rows.reduce((sum,row)=>sum+row.total,0)===entry.total&&rows.reduce((sum,row)=>sum+row.correct,0)===entry.score;
+  const validSession=entry=>record(entry)&&Object.hasOwn(modes,entry.mode)&&Object.hasOwn(sections,entry.section)&&
+    date(entry.date)&&int(entry.total,150)&&entry.total>0&&int(entry.score,entry.total)&&
+    (!entry.kind||['mockRetry','recommended','flagged'].includes(entry.kind))&&
+    (!Object.hasOwn(entry,'breakdown')||validBreakdown(entry.breakdown,entry))&&
+    (!Object.hasOwn(entry,'retryIds')||(Array.isArray(entry.retryIds)&&entry.retryIds.length<=150&&entry.retryIds.every(safeId)));
+  if(file?.type!=='lept-review-progress'||file.version!==1||!record(state)||!Array.isArray(state.history)||
+     !state.history.every(validSession)||!idMap(state.missed,x=>x===true)||
+     !idMap(state.topicStats||{},x=>record(x)&&safeText(x.name,200)&&int(x.attempts)&&int(x.correct,x.attempts)&&
+       Array.isArray(x.recent)&&x.recent.length<=20&&x.recent.every(n=>n===0||n===1))||
+     !idMap(state.flags||{},x=>record(x)&&flagReasons.includes(x.reason)&&safeText(x.note)&&date(x.date))||
+     !idMap(state.cards||{},x=>record(x)&&Number.isInteger(x.step)&&x.step>=-1&&x.step<reviewIntervals.length&&Number.isSafeInteger(x.due)&&x.due>0))error();
+  return {history:state.history,missed:state.missed,topicStats:state.topicStats||{},flags:state.flags||{},cards:state.cards||{}};
+}
+function exportProgress() {
+  const payload={type:'lept-review-progress',version:1,progress};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='LEPT_Progress_'+new Date().toISOString().slice(0,10)+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  say('Progress backup downloaded.');
+}
+async function importProgress(file) {
+  const message=view.querySelector('#backup-status');
+  try {
+    if(file.size>12_000_000)throw Error('This progress backup is too large.');
+    const incoming=readBackup(await file.text());
+    if (!window.confirm('Replace progress on this device with this backup? Export your current progress first if you want to keep it.'))return;
+    localStorage.setItem(storageKey,JSON.stringify(incoming));
+    progress=incoming;
+    storageAvailable=true;
+    showProgress(false);
+    view.querySelector('#backup-status').textContent='Progress restored.';
+    say('Progress restored.');
+  } catch(error) {
+    if(message?.isConnected)message.textContent=error instanceof SyntaxError?'Could not read this backup file.':error.message;
+  }
+}
+
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const number = value => format.format(value);
 const plural = (n, singular, many = singular + 's') => n === 1 ? singular : many;
@@ -492,6 +689,7 @@ function showSetup(focus = true) {
   const mock=mode==='mock';
   const amounts=[5,10,20,30,50];
   const missedCount=Object.keys(progress.missed).length;
+  activeRecommendation=recommendDrill(selectedSection);
   const topicStats=topicPerformance(selectedSection);
   const weakest=[...topicStats].sort((a,b)=>a.percent-b.percent||b.attempts-a.attempts)[0];
   const attempts=topicStats.reduce((sum,stat)=>sum+stat.attempts,0);
@@ -505,13 +703,15 @@ function showSetup(focus = true) {
         <div class="fields">
           <label class="field">Topic<select name="topic"><option value="">All topics</option></select></label>
           ${mock?`<div class="exam-facts" aria-live="polite"><span>150 questions</span><strong id="exam-duration"></strong><a id="mock-blueprint" href="${prcBlueprint}" target="_blank" rel="noopener noreferrer">PRC topic mix</a><a href="${examProgram}" target="_blank" rel="noopener noreferrer">PRC schedule</a></div>`:`<label class="field">${flash?'Cards':'Questions'}<select name="amount">${amounts.map(value=>`<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>`}
-          ${flash?`<label class="field wide"><span><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed cards only</span></label>`:''}
+          ${flash?`<div class="wide flash-tools"><p class="muted">${number(countDueCards(selectedSection))} cards due. Due cards come first, followed by new cards.</p>
+           <label><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed cards only</label>
+           <label><input type="checkbox" name="reviewAhead"> Include cards scheduled for later</label></div>`:''}
         </div>
         <div class="actions"><button class="action" type="submit" ${data.size?'':'disabled'}>Start ${mock?'mock test':flash?'flashcards':'drill'}</button></div>
         <p class="error" id="setup-error" role="alert"></p>
       </form>
       <aside class="side-card snapshot"><h2>Performance</h2><div class="progress-counts"><div><strong>${accuracy(correct,attempts)}</strong>Accuracy</div><div><strong>${number(attempts)}</strong>Answered</div></div>
-      <p class="focus-line">${weakest?`<strong>Focus next</strong><span>${escape(weakest.name)}</span>`:'Complete a drill or mock test to see your strongest and weakest topics.'}</p><button class="secondary" data-action="progress">See topic breakdown</button></aside>
+      <p class="focus-line">${weakest?`<strong>Focus next</strong><span>${escape(weakest.name)}</span>`:'Complete a drill or mock test to see your strongest and weakest topics.'}</p>${activeRecommendation?`<button class="action focus-button" data-action="recommended" ${data.size?'':'disabled'}>Start focused drill</button>`:''}<button class="secondary" data-action="progress">See topic breakdown</button></aside>
     </div>`,focus);
   const form=view.querySelector('#setup');
   const fillTopics=()=>{
@@ -555,18 +755,17 @@ function showSetup(focus = true) {
     let picked;
     try {
       picked=mock&&!settings.topic ? sampleMockByBlueprint(available,settings.section)
+        : flash ? selectFlashcards(available,Number(settings.amount),Boolean(settings.reviewAhead))
         : sampleQuestions(available,mock?150:Number(settings.amount));
     } catch(errorMessage) {
       error.textContent=errorMessage.message;
       return;
     }
-    const questions=picked.map(row=>({
-      id:row[0],topicId:row[1],topic:row[2],stem:row[3],rationale:row[9],reference:row[10],
-      ...(flash?{answer:row[4+letters.indexOf(row[8])]}:{choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))})
-    }));
-    session={mode,section:settings.section,questions,index:0,answers:Array(questions.length).fill(null),
-      revealed:false,finished:false,deadline:mock?Date.now()+examMinutes[settings.section]*60000:0};
-    showQuestion();
+    if (!picked.length) {
+      error.textContent='You’re caught up here. Choose another topic or include cards scheduled for later.';
+      return;
+    }
+    launchSession(picked,settings.section);
   });
 }
 
@@ -602,7 +801,7 @@ function showQuestion(focus = true) {
     : '<button class="action" data-action="reveal">Reveal answer</button>';
   else if (mock) controls = `<button class="secondary" data-action="back" ${index===0?'disabled':''}>Previous</button><button class="secondary" data-action="next" ${index===questions.length-1?'disabled':''}>Next</button><button class="action" data-action="submit">Submit test</button>`;
   else controls = `<button class="action" data-action="next" ${locked?'':'disabled'}>${index===questions.length-1?'See results':'Next question'}</button>`;
-  replace(`<section class="study-session"><div class="session-heading"><h1>${modes[mode][0]}</h1><button class="secondary" data-action="leave">End session</button></div>
+  replace(`<section class="study-session"><div class="session-heading"><h1>${session.kind==='mockRetry'?'Mock retry':session.kind==='recommended'?'Focused drill':session.kind==='flagged'?'Flagged practice':modes[mode][0]}</h1><div class="session-tools"><button class="secondary" data-action="flag">${progress.flags[current.id]?'Flagged':'Flag question'}</button><button class="secondary" data-action="leave">End session</button></div></div>
     <div class="session-meter"><p>${sections[session.section][0]} · ${flash?'Card':'Question'} ${index+1} of ${questions.length}${mock?` · ${answered} answered`:''} </p>${session.deadline?'<span id="timer"></span>':''}</div>
     <progress max="${questions.length}" value="${answered}" aria-label="Questions answered"></progress>
     <article class="panel ${flash?'recall-card':''}"><h2 class="question">${escape(current.stem)}</h2>${choiceMarkup}
@@ -618,7 +817,7 @@ function mockBreakdown(mock) {
   const byTopic = new Map();
   mock.questions.forEach((question,index)=>{
     if (!byTopic.has(question.topicId)) {
-      byTopic.set(question.topicId,{name:question.topic,total:0,correct:0,wrong:0,skipped:0});
+      byTopic.set(question.topicId,{id:question.topicId,name:question.topic,total:0,correct:0,wrong:0,skipped:0});
     }
     const row=byTopic.get(question.topicId);
     row.total++;
@@ -656,8 +855,13 @@ function finish(reason = '') {
   });
   const score = session.questions.length-missed.length;
   const total = session.questions.length;
-  progress.history.unshift({mode,section:session.section,score,total,date:new Date().toISOString()});
-  progress.history = progress.history.slice(0,200);
+  const breakdown=session.mode==='mock'?mockBreakdown(session):null;
+  const completed={mode,section:session.section,score,total,date:new Date().toISOString(),
+    ...(session.kind?{kind:session.kind}:{}),...(breakdown?{breakdown,retryIds:missed.map(question=>question.id)}:{})};
+  viewedMock=breakdown?completed:null;
+  progress.history.unshift(completed);
+  let otherSessions=0;
+  progress.history=progress.history.filter(entry=>entry.mode==='mock'||++otherSessions<=200);
   saveProgress();
   const review = missed.map(q => {
     const index = session.questions.indexOf(q);
@@ -669,8 +873,8 @@ function finish(reason = '') {
    <div class="stat"><strong>${score} / ${total}</strong>${mode==='flash'?'Known':'Correct'}</div>
    <div class="stat"><strong>${Math.round(100*score/total)}%</strong>${mode==='flash'?'Recall':'Score'}</div>
    <div class="stat"><strong>${missed.length}</strong>To review</div></div>
-   <div class="actions"><button class="action" data-action="restart">New session</button><button class="secondary" data-action="progress">My progress</button></div>
-   ${session.mode==='mock' ? mockBreakdownTable(mockBreakdown(session))
+   <div class="actions"><button class="action" data-action="restart">New session</button><button class="secondary" data-action="progress">My progress</button>${breakdown&&missed.length?`<button class="secondary" data-action="retry">Retry missed &amp; skipped (${number(missed.length)})</button>`:''}</div>
+   ${breakdown ? mockBreakdownTable(breakdown)
      : Object.keys(sectionTopics).length?`<h2 class="spaced">This session by topic</h2>${topicTable(Object.entries(sectionTopics).map(([id,stat])=>({id,...stat,percent:Math.round(stat.correct*100/stat.attempts)})))}`:''}
    ${missed.length?`<h2 class="spaced">Review ${missed.length} ${plural(missed.length,'question')}</h2>${review}`:''}
    ${storageAvailable?'':'<p class="error">This browser blocked progress storage.</p>'}</div></section>`);
@@ -682,6 +886,51 @@ function topicTable(stats) {
     ${ordered.map(stat=>`<tr><th scope="row">${escape(stat.name)}</th><td>${number(stat.correct)}</td><td>${number(stat.attempts-stat.correct)}</td><td><span class="rate ${stat.percent<60?'rate-low':''}">${stat.percent}%</span><progress max="100" value="${stat.percent}" aria-label="${escape(stat.name)} accuracy"></progress></td></tr>`).join('')}
     </tbody></table></div>`;
 }
+function savedMocks(section='') {
+  return progress.history.filter(result=>result.mode==='mock'&&(!section||result.section===section));
+}
+function mockTopicTrends(mocks) {
+  const byTopic=new Map();
+  for(const mock of mocks) {
+    for(const row of mock.breakdown||[]) {
+      const answered=row.correct+row.wrong;
+      if (!row.id || !answered) continue;
+      if (!byTopic.has(row.id)) byTopic.set(row.id,[]);
+      const samples=byTopic.get(row.id);
+      if (samples.length>=2) continue;
+      samples.push({name:row.name,correct:row.correct,answered,percent:Math.round(100*row.correct/answered)});
+    }
+  }
+  return [...byTopic].filter(([,samples])=>samples.length===2).map(([id,[latest,previous]])=>({
+    id,latest,previous,change:latest.percent-previous.percent
+  })).sort((a,b)=>b.change-a.change||a.id.localeCompare(b.id));
+}
+function trendTable(trends) {
+  if(!trends.length)return '<p class="muted">Answer questions from the same topic in two saved mocks to see its trend.</p>';
+  const resultCell=sample=>`<td><strong>${sample.percent}%</strong><small>${number(sample.correct)} / ${number(sample.answered)} answered</small></td>`;
+  return `<p class="muted">Latest two mocks with answers in each topic. Accuracy excludes skips.</p>
+    <table class="topic-table trend-table" aria-label="Mock accuracy trends by topic">
+    <thead><tr><th scope="col">Topic</th><th scope="col">Previous</th><th scope="col">Latest</th><th scope="col">Change</th></tr></thead>
+    <tbody>${trends.map(({latest,previous,change})=>`<tr><th scope="row">${escape(latest.name)}</th>
+      ${resultCell(previous)}${resultCell(latest)}<td class="${change>0?'trend-up':change<0?'trend-down':''}">${change>0?'+':''}${change} pp</td></tr>`).join('')}</tbody></table>`;
+}
+function mockHistoryPanel(mocks) {
+  if(!mocks.length)return '<p class="muted">Your submitted mocks will appear here.</p>';
+  return `<label class="field mock-history-picker">Past mock<select id="past-mock">
+    ${mocks.map((mock,index)=>{
+      const date=new Date(mock.date).toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'});
+      return `<option value="${index}">${escape(date)} · ${escape(sections[mock.section]?.[0])} · ${number(mock.score)}/${number(mock.total)}</option>`;
+    }).join('')}
+    </select></label><div id="saved-mock-result"></div>`;
+}
+function renderSavedMock(container,mock) {
+  if (!mock) return;
+  viewedMock=mock;
+  container.innerHTML=Array.isArray(mock.breakdown)
+    ? `${mock.retryIds?.length?`<div class="actions"><button class="action" data-action="retry" ${data.size?'':'disabled'}>Retry missed &amp; skipped (${number(mock.retryIds.length)})</button></div>`:''}${mockBreakdownTable(mock.breakdown)}`
+    : '<p class="muted">This mock was taken before topic breakdowns were saved. Its overall score is available above.</p>';
+}
+
 function showProgress(focus=true) {
   const stats=topicPerformance(dashboardSection);
   const ready=stats.filter(stat=>stat.attempts>=3);
@@ -691,7 +940,9 @@ function showProgress(focus=true) {
   const strongest=ordered.at(-1);
   const focusTopic=ordered[0];
   const recent=progress.history.slice(0,10);
-  const recentRows=recent.map(r=>`<li><div><strong>${escape(modes[r.mode]?.[0])}</strong><span>${escape(sections[r.section]?.[0])}</span></div><span>${number(r.score)} / ${number(r.total)}</span></li>`).join('');
+  const mocks=savedMocks(dashboardSection);
+  activeRecommendation=recommendDrill(dashboardSection);
+  const recentRows=recent.map(r=>`<li><div><strong>${escape(r.kind==='mockRetry'?'Mock retry':r.kind==='recommended'?'Focused drill':r.kind==='flagged'?'Flagged practice':modes[r.mode]?.[0])}</strong><span>${escape(sections[r.section]?.[0])}</span></div><span>${number(r.score)} / ${number(r.total)}</span></li>`).join('');
   replace(`<header class="hero setup-hero"><div><h1>Progress</h1><p>Use your results to decide what to review next.</p></div><div class="study-photo" aria-hidden="true"></div></header>
     <div class="analytics-layout">
       <section class="panel"><div class="breakdown-head"><h2>Topic accuracy</h2><label>Section <select id="stats-section"><option value="">All sections</option>${Object.entries(sections).map(([key,[name]])=>`<option value="${key}" ${dashboardSection===key?'selected':''}>${name}</option>`).join('')}</select></label></div>
@@ -701,10 +952,29 @@ function showProgress(focus=true) {
       <aside class="analytics-side">
         <section class="side-card"><h2>What to review</h2>${focusTopic?`<p class="focus-line"><strong>Focus next</strong><span>${escape(focusTopic.name)} · ${focusTopic.percent}%</span></p>`:'<p>Answer at least 3 questions in a topic to see a recommendation.</p>'}
         ${strongest&&strongest.id!==focusTopic?.id?`<p class="focus-line"><strong>Strongest topic</strong><span>${escape(strongest.name)} · ${strongest.percent}%</span></p>`:''}
-        ${stats.length?'<p>Recent mistakes get extra weight in future practice.</p>':''}</section>
+        ${activeRecommendation?`<p>10 questions from ${activeRecommendation.topics.map(item=>escape(item.name)).join(', ')}.</p><button class="action" data-action="recommended" ${data.size?'':'disabled'}>Start focused drill</button>`:''}</section>
         <section class="panel recent"><h2>Recent sessions</h2>${recentRows?`<ul class="history">${recentRows}</ul>`:'<p class="muted">No completed sessions yet.</p>'}</section>
       </aside>
-    </div>`,focus);
+    </div>
+    <section class="panel progress-panel"><h2>Mock history</h2>${mockHistoryPanel(mocks)}</section>
+    <section class="panel progress-panel"><h2>Topic trends</h2>${trendTable(mockTopicTrends(mocks))}</section>
+    <section class="panel progress-panel"><h2>Flagged questions</h2>${flaggedPanel(dashboardSection)}</section>
+    <section class="panel progress-panel"><h2>Progress backup</h2><p class="muted">Move your results, flags, and flashcard schedule to another device.</p>
+      <div class="actions"><button class="action" data-action="export-progress">Export progress</button>
+      <input class="sr-only" type="file" id="backup-picker" accept=".json,application/json"><label class="secondary backup-label" for="backup-picker">Import progress</label></div>
+      <p id="backup-status" role="status" class="muted"></p></section>`,focus);
+  view.querySelector('#backup-picker').addEventListener('change',event=>{
+    const file=event.target.files[0];
+    event.target.value='';
+    if(file)importProgress(file);
+  });
+  const archive=view.querySelector('#past-mock');
+  if (archive) {
+    const container=view.querySelector('#saved-mock-result');
+    const showSaved=()=>renderSavedMock(container,mocks[Number(archive.value)]);
+    archive.addEventListener('change',showSaved);
+    showSaved();
+  }
   view.querySelector('#stats-section').addEventListener('change',event=>{
     dashboardSection=event.target.value;
     showProgress(false);
@@ -733,11 +1003,26 @@ view.addEventListener('click',event => {
   const button = event.target.closest('button');
   if (!button) return;
   const {choice,action} = button.dataset;
+  if (action==='retry') { retryMock(viewedMock); return; }
+  if (action==='recommended') { startRecommended(); return; }
+  if (action==='export-progress') { exportProgress(); return; }
+  if (action==='flag-practice') {
+    const item=bankIndex.get(button.dataset.id);
+    if(item)launchSession([item.row],item.section,'drill','flagged');
+    return;
+  }
+  if (action==='flag-remove') {
+    delete progress.flags[button.dataset.id];
+    saveProgress();
+    showProgress(false);
+    return;
+  }
   if (action==='progress' || action==='flash') { setMode(action); return; }
   if (action==='restart') { session=null; showSetup(); return; }
   if (action==='leave') { setMode(mode); return; }
   if (!session || session.finished) return;
   if (session.deadline && Date.now()>=session.deadline) { updateTimer(); return; }
+  if (action==='flag') { openFlag(); return; }
   if (choice!==undefined) {
     session.answers[session.index]=Number(choice);
     showQuestion(false);
@@ -749,6 +1034,8 @@ view.addEventListener('click',event => {
     view.querySelector('[data-action="again"]').focus();
   } else if (action==='again' || action==='knew') {
     session.answers[session.index]=action==='knew';
+    gradeCard(session.questions[session.index].id,action==='knew');
+    saveProgress();
     session.revealed=false;
     if (session.index===session.questions.length-1) finish();
     else { session.index++; showQuestion(); }
@@ -826,9 +1113,13 @@ function activateBank(csv, status = 'Ready.') {
     nextTopics[key]=[...new Map(rows.map(r=>[r[1],r[2]])).entries()].sort(([a],[b])=>a.localeCompare(b));
   }
   data=grouped;
+  bankIndex=new Map([...grouped].flatMap(([section,rows])=>rows.map(row=>[row[0],{section,row}])));
   topics=nextTopics;
   bankStatus.textContent=status;
-  if (!session&&mode!=='progress') showSetup(false);
+  if (!session) {
+    if(mode==='progress')showProgress(false);
+    else showSetup(false);
+  }
 }
 picker.addEventListener('change',async ()=>{
   const file=picker.files[0];
