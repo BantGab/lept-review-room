@@ -329,6 +329,15 @@ try {
 } catch { storageAvailable = false; }
 
 const examMinutes = {GE:120, PE:180, EN:210, SS:210};
+// Annex A of PRC Board Resolution No. 11 (s. 2025), published item totals
+// in the same order as the bank's numbered topic IDs.
+const mockTopicCounts = {
+  GE:[15,15,15,15,15,15,15,15,15,15],
+  PE:[23,45,30,22,30],
+  EN:[15,3,17,3,12,7,20,6,15,15,3,3,4,3,3,3,3,3,3,3,3,3],
+  SS:[15,23,15,15,30,22,15,15]
+};
+const prcBlueprint = 'https://www.prc.gov.ph/sites/default/files/2025-11%20published%20PROFESSIONAL%20TEACHERS.pdf';
 const examProgram = 'https://prc.gov.ph/sites/default/files/SEptember%202026%20LEPT%20Program%20final.pdf';
 const mockKey = 'lept-active-mock-v2';
 const sidebarButton = document.querySelector('#sidebar-toggle');
@@ -384,6 +393,24 @@ function sampleQuestions(rows,count) {
     coverage.push(row);
   }
   return mix(coverage);
+}
+function sampleMockByBlueprint(rows,section) {
+  const counts=mockTopicCounts[section];
+  if (!counts || counts.reduce((sum,n)=>sum+n,0)!==150) throw new Error('The PRC topic allocations are unavailable.');
+  const byTopic=new Map();
+  for (const row of rows) {
+    if (!byTopic.has(row[1])) byTopic.set(row[1],[]);
+    byTopic.get(row[1]).push(row);
+  }
+  const questions=counts.flatMap((count,index)=>{
+    const id=section+'-'+String(index+1).padStart(2,'0');
+    const eligible=byTopic.get(id)||[];
+    if (eligible.length<count) {
+      throw new Error('There are too few questions for '+(topics[section]?.find(([key])=>key===id)?.[1]||id)+' to match the PRC allocation.');
+    }
+    return sampleQuestions(eligible,count);
+  });
+  return mix(questions);
 }
 function isRecallCard(row) {
   const stem=row[3].trim();
@@ -466,7 +493,7 @@ function showSetup(focus = true) {
         </div></fieldset>
         <div class="fields">
           <label class="field">Topic<select name="topic"><option value="">All topics</option></select></label>
-          ${mock?`<div class="exam-facts" aria-live="polite"><span>150 questions</span><strong id="exam-duration"></strong><a href="${examProgram}" target="_blank" rel="noopener noreferrer">PRC schedule</a></div>`:`<label class="field">${flash?'Cards':'Questions'}<select name="amount">${amounts.map(value=>`<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>`}
+          ${mock?`<div class="exam-facts" aria-live="polite"><span>150 questions</span><strong id="exam-duration"></strong><a id="mock-blueprint" href="${prcBlueprint}" target="_blank" rel="noopener noreferrer">PRC topic mix</a><a href="${examProgram}" target="_blank" rel="noopener noreferrer">PRC schedule</a></div>`:`<label class="field">${flash?'Cards':'Questions'}<select name="amount">${amounts.map(value=>`<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>`}
           ${flash?`<label class="field wide"><span><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed cards only</span></label>`:''}
         </div>
         <div class="actions"><button class="action" type="submit" ${data.size?'':'disabled'}>Start ${mock?'mock test':flash?'flashcards':'drill'}</button></div>
@@ -483,6 +510,10 @@ function showSetup(focus = true) {
     form.elements.topic.innerHTML='<option value="">All topics</option>' + (topics[section] || [])
       .filter(([id])=>!eligible||eligible.has(id)).map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
     if (mock) {
+      const mixLink=form.querySelector('#mock-blueprint');
+      function updateBlueprintLabel() {mixLink.hidden=Boolean(form.elements.topic.value);}
+      form.elements.topic.addEventListener('change',updateBlueprintLabel);
+      updateBlueprintLabel();
       const total=examMinutes[section];
       form.querySelector('#exam-duration').textContent=`${Math.floor(total/60)} hr${total%60?` ${total%60} min`:''}`;
     }
@@ -510,7 +541,15 @@ function showSetup(focus = true) {
       error.textContent='No eligible cards for this selection. Try another topic or clear the missed filter.';
       return;
     }
-    const questions=sampleQuestions(available,mock?150:Number(settings.amount)).map(row=>({
+    let picked;
+    try {
+      picked=mock&&!settings.topic ? sampleMockByBlueprint(available,settings.section)
+        : sampleQuestions(available,mock?150:Number(settings.amount));
+    } catch(errorMessage) {
+      error.textContent=errorMessage.message;
+      return;
+    }
+    const questions=picked.map(row=>({
       id:row[0],topicId:row[1],topic:row[2],stem:row[3],rationale:row[9],reference:row[10],
       ...(flash?{answer:row[4+letters.indexOf(row[8])]}:{choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))})
     }));
