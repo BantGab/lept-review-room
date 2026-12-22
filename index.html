@@ -362,6 +362,10 @@ const announce = document.querySelector('#announce');
 const format = new Intl.NumberFormat('en-PH');
 const letters = 'ABCD';
 let data = new Map();
+let flashData = new Map();
+let flashIndex = new Map();
+let flashTopics = new Map();
+let flashState = 'loading';
 const storageKey = 'lept-review-room-v1';
 const picker = document.querySelector('#bank-picker');
 const bankStatus = document.querySelector('#bank-status');
@@ -460,14 +464,6 @@ function sampleMockByBlueprint(rows,section) {
   });
   return mix(questions);
 }
-function isRecallCard(row) {
-  const stem=row[3].trim();
-  const answer=row[4+letters.indexOf(row[8])]?.trim() || '';
-  const asksFact=/^(?:who\b|when (?:was|were|did|does|is)\b|where (?:was|were|did|does|is)\b|sino\b|kailan\b|saan\b|what (?:is|was|are|year|date|term|word|title|name|country|city|law|republic act|does [\w-]+ stand for)\b|which (?:term|word|date|year|city|country|mountain|river|island|region|continent|ocean|sea|place|capital|province|agreement|treaty|constitution|institution|body|organization|law|republic act|title|person|author|scientist|figure|event|work|poem|novel|[\w-]+ (?:writer|author|scientist|educator|artist|sculptor|president))\b|ano ang\b|aling (?:salita|batas|taon|lungsod|bansa)\b)/iu;
-  const optionReference=/_{2,}|\.{3,}|\b(?:of the following|the following statements|which option|which answer|both [ab] and [cd]|all of the above|none of the above|ayon sa mga sumusunod|sa sumusunod|sa mga sumusunod|best (?:option|response|action|strategy)|(?:word|sentence|phrase|example) (?:ends|starts|contains|shows|illustrates|demonstrates)|most appropriate|should (?:a|the|you)|what (?:would|should))\b/iu;
-  return stem.endsWith('?')&&asksFact.test(stem)&&!optionReference.test(stem)&&
-    !optionReference.test(answer)&&/\p{L}|\d/u.test(answer)&&answer.length<=105&&answer.split(/\s+/u).length<=12;
-}
 function persistMock() {
   if (session?.mode!=='mock'||session.finished) return;
   try {localStorage.setItem(mockKey,JSON.stringify(session));} catch {}
@@ -499,9 +495,9 @@ function launchSession(rows,section,nextMode=mode,kind='') {
   mode=nextMode;
   selectedSection=section;
   useNavigation();
-  const questions=rows.map(row=>({
+  const questions=mode==='flash' ? rows : rows.map(row=>({
     id:row[0],topicId:row[1],topic:row[2],stem:row[3],rationale:row[9],reference:row[10],
-    ...(mode==='flash'?{answer:row[4+letters.indexOf(row[8])]}:{choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))})
+    choices:mix(row.slice(4,8).map((text,i)=>({text,correct:letters[i]===row[8]})))
   }));
   session={mode,kind,section,questions,index:0,answers:Array(questions.length).fill(null),
     revealed:false,finished:false,deadline:mode==='mock'?Date.now()+examMinutes[section]*60000:0};
@@ -529,28 +525,36 @@ function startRecommended() {
   const pool=(data.get(section)||[]).filter(row=>ids.has(row[1]));
   launchSession(sampleQuestions(pool,10),section,'drill','recommended');
 }
-function gradeCard(id,knew,now=Date.now()) {
-  const step=knew?Math.min((progress.cards[id]?.step??-1)+1,reviewIntervals.length-1):-1;
-  progress.cards[id]={step,due:now+(step<0?10*60*1000:reviewIntervals[step]*reviewDay)};
-}
-function flashQueue(rows,now=Date.now()) {
-  const due=[], fresh=[], later=[];
-  for(const row of rows) {
-    const existing=progress.cards[row[0]];
-    if(!existing)fresh.push(row);
-    else (existing.due<=now?due:later).push(row);
+function cardSchedule(card) {
+  if (progress.cards[card.id]) return progress.cards[card.id];
+  const legacy=bankIndex.get(card.sourceId)?.row;
+  if (legacy?.[3]===card.stem && legacy[4+letters.indexOf(legacy[8])]===card.answer) {
+    return progress.cards[card.sourceId];
   }
-  due.sort((a,b)=>progress.cards[a[0]].due-progress.cards[b[0]].due);
+}
+function gradeCard(card,knew,now=Date.now()) {
+  const step=knew?Math.min((cardSchedule(card)?.step??-1)+1,reviewIntervals.length-1):-1;
+  progress.cards[card.id]={step,due:now+(step<0?10*60*1000:reviewIntervals[step]*reviewDay)};
+}
+function flashQueue(cards,now=Date.now()) {
+  const due=[], fresh=[], later=[];
+  for (const card of cards) {
+    const schedule=cardSchedule(card);
+    if (!schedule) fresh.push(card);
+    else (schedule.due<=now?due:later).push(card);
+  }
+  due.sort((a,b)=>cardSchedule(a).due-cardSchedule(b).due);
   return {due,fresh,later};
 }
-function selectFlashcards(rows,count,includeLater=false,now=Date.now()) {
-  const {due,fresh,later}=flashQueue(rows,now);
-  const ordered=[...due,...sampleQuestions(fresh,count)];
-  if(includeLater)ordered.push(...sampleQuestions(later,count));
+function pickFlashcards(cards,count,includeLater=false,now=Date.now()) {
+  const {due,fresh,later}=flashQueue(cards,now);
+  const ordered=[...due,...mix(fresh)];
+  if (includeLater) ordered.push(...mix(later));
   return ordered.slice(0,count);
 }
-function countDueCards(section) {
-  return flashQueue((data.get(section)||[]).filter(isRecallCard)).due.length;
+function cardsFor(section,topic='') {
+  const cards=flashData.get(section) || [];
+  return topic ? cards.filter(card=>card.topicId===topic||card.relatedTopics.includes(topic)) : cards;
 }
 function openFlag() {
   const current=session?.questions[session.index];
@@ -584,11 +588,14 @@ flagDialog.querySelector('[data-remove-flag]').addEventListener('click',()=>{
   flagDialog.close();
 });
 function flaggedPanel(section) {
-  const flagged=Object.entries(progress.flags).map(([id,flag])=>({id,flag,item:bankIndex.get(id)}))
-    .filter(entry=>entry.item&&(!section||entry.item.section===section))
+  const flagged=Object.entries(progress.flags).map(([id,flag])=>{
+    const card=flashIndex.get(id);
+    const question=bankIndex.get(id);
+    return {id,flag,section:card?.section??question?.section,stem:card?.stem??question?.row[3]};
+  }).filter(entry=>entry.stem&&(!section||entry.section===section))
     .sort((a,b)=>b.flag.date.localeCompare(a.flag.date));
-  return flagged.length?`<ul class="flag-list">${flagged.map(({id,flag,item})=>`<li><div><strong>${escape(item.row[3])}</strong><p>${escape(flag.reason)}${flag.note?` · ${escape(flag.note)}`:''}</p></div>
-    <div class="button-row"><button class="secondary" data-action="flag-practice" data-id="${escape(id)}">Practice</button><button class="secondary" data-action="flag-remove" data-id="${escape(id)}" aria-label="Remove flag for ${escape(item.row[3])}">Remove</button></div></li>`).join('')}</ul>`
+  return flagged.length?`<ul class="flag-list">${flagged.map(({id,flag,stem})=>`<li><div><strong>${escape(stem)}</strong><p>${escape(flag.reason)}${flag.note?` · ${escape(flag.note)}`:''}</p></div>
+    <div class="button-row"><button class="secondary" data-action="flag-practice" data-id="${escape(id)}">Practice</button><button class="secondary" data-action="flag-remove" data-id="${escape(id)}" aria-label="Remove flag for ${escape(stem)}">Remove</button></div></li>`).join('')}</ul>`
     :'<p class="muted">Use Flag question during a session to save an item here.</p>';
 }
 function readBackup(text) {
@@ -688,7 +695,7 @@ function showSetup(focus = true) {
   const flash=mode==='flash';
   const mock=mode==='mock';
   const amounts=[5,10,20,30,50];
-  const missedCount=Object.keys(progress.missed).length;
+  const ready=flash ? flashState==='ready' : data.size>0;
   activeRecommendation=recommendDrill(selectedSection);
   const topicStats=topicPerformance(selectedSection);
   const weakest=[...topicStats].sort((a,b)=>a.percent-b.percent||b.attempts-a.attempts)[0];
@@ -703,23 +710,23 @@ function showSetup(focus = true) {
         <div class="fields">
           <label class="field">Topic<select name="topic"><option value="">All topics</option></select></label>
           ${mock?`<div class="exam-facts" aria-live="polite"><span>150 questions</span><strong id="exam-duration"></strong><a id="mock-blueprint" href="${prcBlueprint}" target="_blank" rel="noopener noreferrer">PRC topic mix</a><a href="${examProgram}" target="_blank" rel="noopener noreferrer">PRC schedule</a></div>`:`<label class="field">${flash?'Cards':'Questions'}<select name="amount">${amounts.map(value=>`<option ${value===10?'selected':''}>${value}</option>`).join('')}</select></label>`}
-          ${flash?`<div class="wide flash-tools"><p class="muted">${number(countDueCards(selectedSection))} cards due. Due cards come first, followed by new cards.</p>
-           <label><input type="checkbox" name="missed" ${missedCount?'':'disabled'}> Missed cards only</label>
+          ${flash?`<div class="wide flash-tools">
+           <p id="flash-load-status" class="muted" role="status">${flashState==='loading'?'Loading flashcards…':flashState==='error'?'Flashcards could not load. Reload the page to try again.':''}</p>
+           <label><input type="checkbox" name="missed" disabled> Missed cards only</label>
            <label><input type="checkbox" name="reviewAhead"> Include cards scheduled for later</label></div>`:''}
         </div>
-        <div class="actions"><button class="action" type="submit" ${data.size?'':'disabled'}>Start ${mock?'mock test':flash?'flashcards':'drill'}</button></div>
+        <div class="actions"><button class="action" type="submit" ${ready?'':'disabled'}>Start ${mock?'mock test':flash?'flashcards':'drill'}</button></div>
         <p class="error" id="setup-error" role="alert"></p>
       </form>
-      <aside class="side-card snapshot"><h2>Performance</h2><div class="progress-counts"><div><strong>${accuracy(correct,attempts)}</strong>Accuracy</div><div><strong>${number(attempts)}</strong>Answered</div></div>
-      <p class="focus-line">${weakest?`<strong>Focus next</strong><span>${escape(weakest.name)}</span>`:'Complete a drill or mock test to see your strongest and weakest topics.'}</p>${activeRecommendation?`<button class="action focus-button" data-action="recommended" ${data.size?'':'disabled'}>Start focused drill</button>`:''}<button class="secondary" data-action="progress">See topic breakdown</button></aside>
+      ${flash?`<aside class="side-card snapshot"><h2>Review queue</h2><div class="progress-counts"><div><strong id="due-cards">—</strong>Due</div><div><strong id="new-cards">—</strong>New</div></div></aside>`:`<aside class="side-card snapshot"><h2>Performance</h2><div class="progress-counts"><div><strong>${accuracy(correct,attempts)}</strong>Accuracy</div><div><strong>${number(attempts)}</strong>Answered</div></div>
+      <p class="focus-line">${weakest?`<strong>Focus next</strong><span>${escape(weakest.name)}</span>`:'Complete a drill or mock test to see your strongest and weakest topics.'}</p>${activeRecommendation?`<button class="action focus-button" data-action="recommended" ${data.size?'':'disabled'}>Start focused drill</button>`:''}<button class="secondary" data-action="progress">See topic breakdown</button></aside>`}
     </div>`,focus);
   const form=view.querySelector('#setup');
   const fillTopics=()=>{
     const section=form.elements.section.value;
-    const usable=data.get(section) || [];
-    const eligible=flash?new Set(usable.filter(isRecallCard).map(row=>row[1])):null;
-    form.elements.topic.innerHTML='<option value="">All topics</option>' + (topics[section] || [])
-      .filter(([id])=>!eligible||eligible.has(id)).map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
+    const options=flash ? flashTopics.get(section) : topics[section];
+    form.elements.topic.innerHTML='<option value="">All topics</option>' + (options || [])
+      .map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
     if (mock) {
       const mixLink=form.querySelector('#mock-blueprint');
       function updateBlueprintLabel() {mixLink.hidden=Boolean(form.elements.topic.value);}
@@ -729,21 +736,34 @@ function showSetup(focus = true) {
       form.querySelector('#exam-duration').textContent=`${Math.floor(total/60)} hr${total%60?` ${total%60} min`:''}`;
     }
   };
+  function updateFlashQueue() {
+    if (!flash || !ready) return;
+    const cards=cardsFor(form.elements.section.value,form.elements.topic.value);
+    const missed=cards.filter(card=>cardSchedule(card)?.step===-1);
+    const filter=form.elements.missed;
+    filter.disabled=!missed.length;
+    if (filter.disabled) filter.checked=false;
+    const {due,fresh}=flashQueue(filter.checked?missed:cards);
+    view.querySelector('#due-cards').textContent=number(due.length);
+    view.querySelector('#new-cards').textContent=number(fresh.length);
+  }
   form.addEventListener('change',event=>{
     if (event.target.name==='section') {
       selectedSection=form.elements.section.value;
       showSetup(false);
       view.querySelector('input[name="section"]:checked').focus({preventScroll:true});
-    }
+    } else updateFlashQueue();
   });
   fillTopics();
+  updateFlashQueue();
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const error=form.querySelector('#setup-error');
     const settings=Object.fromEntries(new FormData(form));
-    const pool=data.get(settings.section);
-    if (!pool) return;
-    const available=pool.filter(row=>(!settings.topic||row[1]===settings.topic)&&(!flash||isRecallCard(row))&&(!settings.missed||progress.missed[row[0]]));
+    if (!ready) return;
+    const available=flash
+      ? cardsFor(settings.section,settings.topic).filter(card=>!settings.missed||cardSchedule(card)?.step===-1)
+      : (data.get(settings.section)||[]).filter(row=>!settings.topic||row[1]===settings.topic);
     if (mock&&available.length<150) {
       error.textContent='This topic has fewer than 150 questions. Choose All topics or use Drills.';
       return;
@@ -755,7 +775,7 @@ function showSetup(focus = true) {
     let picked;
     try {
       picked=mock&&!settings.topic ? sampleMockByBlueprint(available,settings.section)
-        : flash ? selectFlashcards(available,Number(settings.amount),Boolean(settings.reviewAhead))
+        : flash ? pickFlashcards(available,Number(settings.amount),Boolean(settings.reviewAhead))
         : sampleQuestions(available,mock?150:Number(settings.amount));
     } catch(errorMessage) {
       error.textContent=errorMessage.message;
@@ -850,8 +870,10 @@ function finish(reason = '') {
       stat.attempts++;
       stat.correct+=Number(result);
     }
-    if (result) delete progress.missed[q.id];
-    else if (session.answers[i]!==null || session.mode==='mock') progress.missed[q.id] = true;
+    if (session.mode!=='flash') {
+      if (result) delete progress.missed[q.id];
+      else if (session.answers[i]!==null || session.mode==='mock') progress.missed[q.id] = true;
+    }
   });
   const score = session.questions.length-missed.length;
   const total = session.questions.length;
@@ -876,7 +898,7 @@ function finish(reason = '') {
    <div class="actions"><button class="action" data-action="restart">New session</button><button class="secondary" data-action="progress">My progress</button>${breakdown&&missed.length?`<button class="secondary" data-action="retry">Retry missed &amp; skipped (${number(missed.length)})</button>`:''}</div>
    ${breakdown ? mockBreakdownTable(breakdown)
      : Object.keys(sectionTopics).length?`<h2 class="spaced">This session by topic</h2>${topicTable(Object.entries(sectionTopics).map(([id,stat])=>({id,...stat,percent:Math.round(stat.correct*100/stat.attempts)})))}`:''}
-   ${missed.length?`<h2 class="spaced">Review ${missed.length} ${plural(missed.length,'question')}</h2>${review}`:''}
+   ${missed.length?`<h2 class="spaced">Review ${missed.length} ${plural(missed.length,mode==='flash'?'card':'question')}</h2>${review}`:''}
    ${storageAvailable?'':'<p class="error">This browser blocked progress storage.</p>'}</div></section>`);
 }
 let dashboardSection='';
@@ -1007,8 +1029,10 @@ view.addEventListener('click',event => {
   if (action==='recommended') { startRecommended(); return; }
   if (action==='export-progress') { exportProgress(); return; }
   if (action==='flag-practice') {
+    const card=flashIndex.get(button.dataset.id);
     const item=bankIndex.get(button.dataset.id);
-    if(item)launchSession([item.row],item.section,'drill','flagged');
+    if (card) launchSession([card],card.section,'flash','flagged');
+    else if (item) launchSession([item.row],item.section,'drill','flagged');
     return;
   }
   if (action==='flag-remove') {
@@ -1034,7 +1058,7 @@ view.addEventListener('click',event => {
     view.querySelector('[data-action="again"]').focus();
   } else if (action==='again' || action==='knew') {
     session.answers[session.index]=action==='knew';
-    gradeCard(session.questions[session.index].id,action==='knew');
+    gradeCard(session.questions[session.index],action==='knew');
     saveProgress();
     session.revealed=false;
     if (session.index===session.questions.length-1) finish();
@@ -1090,6 +1114,47 @@ function makeBank(csv) {
   }
   for (const [key,rows] of grouped) if (rows.length!==sections[key][1]) throw new Error('Section counts do not match the website bank.');
   return grouped;
+}
+function parseFlashcards(csv) {
+  const [header,...rows]=parseCsv(csv);
+  const required=['id','section','topic_id','topic','question','answer','explanation','reference','source_question_id','related_topic_ids'];
+  const columns=required.map(name=>header?.indexOf(name)??-1);
+  if (!rows.length||columns.includes(-1)) throw new Error('The flashcard bank schema is invalid.');
+  const cards=new Map();
+  const names=new Map();
+  for (const row of rows) {
+    const [id,section,topicId,topic,stem,answer,rationale,reference,sourceId,related]=columns.map(column=>row[column]);
+    if (row.length!==header.length||!/^FC-[0-9a-f]+$/.test(id)||cards.has(id)||!Object.hasOwn(sections,section)||
+        !new RegExp(`^${section}-[0-9]{2}$`).test(topicId)||![topic,stem,answer,rationale,reference].every(value=>value?.trim())||
+        (names.has(topicId)&&names.get(topicId)!==topic)) throw new Error('The flashcard bank contains an invalid card.');
+    names.set(topicId,topic);
+    cards.set(id,{id,section,topicId,topic,stem,answer,rationale,reference,sourceId,
+      relatedTopics:related.trim().split(/\s+/).filter(Boolean)});
+  }
+  const grouped=new Map(Object.keys(sections).map(section=>[section,[]]));
+  const groupedTopics=new Map(Object.keys(sections).map(section=>[section,[]]));
+  for (const [id,name] of [...names].sort(([a],[b])=>a.localeCompare(b))) groupedTopics.get(id.slice(0,2)).push([id,name]);
+  for (const card of cards.values()) {
+    const tags=[card.topicId,...card.relatedTopics];
+    if (tags.some(id=>!names.has(id))) throw new Error('A flashcard topic is unavailable.');
+    for (const section of new Set(tags.map(id=>id.slice(0,2)))) grouped.get(section).push(card);
+  }
+  return {cards,grouped,groupedTopics};
+}
+async function loadFlashBank() {
+  try {
+    const response=await fetch('./LEPT_Flashcard_Bank.csv');
+    if (!response.ok) throw new Error('Flashcard bank unavailable.');
+    const {cards,grouped,groupedTopics}=parseFlashcards(await response.text());
+    flashIndex=cards;
+    flashData=grouped;
+    flashTopics=groupedTopics;
+    flashState='ready';
+  } catch {
+    flashState='error';
+  }
+  if (mode==='flash'&&!session) showSetup(false);
+  else if (mode==='progress'&&!session) showProgress(false);
 }
 function localBank(action, value) {
   return new Promise((resolve,reject) => {
@@ -1166,6 +1231,7 @@ async function loadDefaultBank() {
   }
 }
 loadDefaultBank();
+loadFlashBank();
 
 </script>
 </body>
