@@ -33,8 +33,8 @@
 <main id="main">
   <div class="topbar"><span>Study space</span><span>LET / LEPT</span></div>
   <div class="content">
-<section class="bank" aria-label="Question bank"><p id="bank-status" role="status">Choose your LEPT website bank CSV. It stays in your browser.</p>
-<input class="sr-only" type="file" id="bank-picker" accept=".csv,text/csv"><label class="secondary" for="bank-picker">Import question bank</label></section>
+<section class="bank" aria-label="Question bank"><p id="bank-status" role="status">Loading the question bank…</p>
+<input class="sr-only" type="file" id="bank-picker" accept=".csv,text/csv"><label class="secondary" for="bank-picker">Import another CSV</label></section>
 <div id="view"></div></div>
   <p class="sr-only" id="announce" role="status"></p>
 </main>
@@ -341,7 +341,7 @@ function localBank(action, value) {
     };
   });
 }
-function activateBank(csv) {
+function activateBank(csv, status = '9,030 questions loaded from this browser.') {
   const grouped=makeBank(csv);
   const nextTopics={};
   for (const [key,rows] of grouped) {
@@ -349,7 +349,7 @@ function activateBank(csv) {
   }
   data=grouped;
   topics=nextTopics;
-  bankStatus.textContent='9,030 questions loaded from this browser.';
+  bankStatus.textContent=status;
   if (!session&&mode!=='progress') showSetup(false);
 }
 picker.addEventListener('change',async ()=>{
@@ -366,7 +366,23 @@ picker.addEventListener('change',async ()=>{
   finally {picker.disabled=false;picker.value='';}
 });
 showSetup(false);
-localBank('get').then(csv=>{if (csv&&!data.size) activateBank(csv);}).catch(()=>{});
+async function loadDefaultBank() {
+  let saved;
+  try { saved=await localBank('get'); } catch {}
+  if (data.size) return;
+  if (saved) {
+    try { activateBank(saved); return; } catch {}
+  }
+  try {
+    const response=await fetch('./LEPT_Website_Question_Bank.csv');
+    if (!response.ok) throw new Error('Question bank unavailable.');
+    const csv=await response.text();
+    if (!data.size) activateBank(csv,'9,030 questions ready.');
+  } catch {
+    if (!data.size) bankStatus.textContent='The bank could not load. Reload this page or choose your CSV.';
+  }
+}
+loadDefaultBank();
 
 </script>
 </body>
