@@ -276,6 +276,17 @@ select {border-color:#bdcdbf}
  .topic-table td:last-child{min-width:52px}
 }
 
+
+.mock-breakdown {margin:24px 0 0}
+.mock-topic-table th[scope=row] {width:52%;overflow-wrap:anywhere}
+.mock-topic-table td,.mock-topic-table th:not(:first-child) {text-align:center}
+.mock-topic-table td:last-child {min-width:0}
+.mock-topic-table tfoot {background:#e7f2e9;font-weight:780}
+.mock-topic-table th:not(:first-child) {overflow-wrap:anywhere}
+@media(max-width:680px) {
+  .mock-topic-table {font-size:.8rem}
+  .mock-topic-table th[scope=row] {width:37%}
+}
 </style>
 
 </head>
@@ -603,6 +614,29 @@ function isCorrect(session,index) {
   const value = session.answers[index];
   return session.mode==='flash' ? value===true : value!==null && session.questions[index].choices[value].correct;
 }
+function mockBreakdown(mock) {
+  const byTopic = new Map();
+  mock.questions.forEach((question,index)=>{
+    if (!byTopic.has(question.topicId)) {
+      byTopic.set(question.topicId,{name:question.topic,total:0,correct:0,wrong:0,skipped:0});
+    }
+    const row=byTopic.get(question.topicId);
+    row.total++;
+    const outcome=mock.answers[index]===null?'skipped':isCorrect(mock,index)?'correct':'wrong';
+    row[outcome]++;
+  });
+  return [...byTopic].sort(([a],[b])=>a.localeCompare(b)).map(([,row])=>row);
+}
+function mockBreakdownTable(rows) {
+  const columns=['total','correct','wrong','skipped'];
+  const totals=columns.map(key=>rows.reduce((sum,row)=>sum+row[key],0));
+  return `<section class="mock-breakdown"><h2 id="mock-breakdown-heading">PRC TOS breakdown</h2>
+    <table class="topic-table mock-topic-table" aria-labelledby="mock-breakdown-heading">
+      <thead><tr><th scope="col">Topic</th><th scope="col">Questions</th><th scope="col">Right</th><th scope="col">Wrong</th><th scope="col">Skipped</th></tr></thead>
+      <tbody>${rows.map(row=>`<tr><th scope="row">${escape(row.name)}</th>${columns.map(key=>`<td>${number(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th>${totals.map(value=>`<td>${number(value)}</td>`).join('')}</tr></tfoot>
+    </table></section>`;
+}
 function finish(reason = '') {
   if (!session || session.finished) return;
   session.finished = true;
@@ -636,7 +670,8 @@ function finish(reason = '') {
    <div class="stat"><strong>${Math.round(100*score/total)}%</strong>${mode==='flash'?'Recall':'Score'}</div>
    <div class="stat"><strong>${missed.length}</strong>To review</div></div>
    <div class="actions"><button class="action" data-action="restart">New session</button><button class="secondary" data-action="progress">My progress</button></div>
-   ${Object.keys(sectionTopics).length?`<h2 class="spaced">This session by topic</h2>${topicTable(Object.entries(sectionTopics).map(([id,stat])=>({id,...stat,percent:Math.round(stat.correct*100/stat.attempts)})))}`:''}
+   ${session.mode==='mock' ? mockBreakdownTable(mockBreakdown(session))
+     : Object.keys(sectionTopics).length?`<h2 class="spaced">This session by topic</h2>${topicTable(Object.entries(sectionTopics).map(([id,stat])=>({id,...stat,percent:Math.round(stat.correct*100/stat.attempts)})))}`:''}
    ${missed.length?`<h2 class="spaced">Review ${missed.length} ${plural(missed.length,'question')}</h2>${review}`:''}
    ${storageAvailable?'':'<p class="error">This browser blocked progress storage.</p>'}</div></section>`);
 }
