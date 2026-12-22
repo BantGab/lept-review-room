@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Your private LET and LEPT study space for drills, mock tests, and flashcards.">
 <title>LEPT Review Room</title>
 <style>
@@ -116,6 +116,103 @@ summary {cursor:pointer;font-weight:650}
   .subject-label {font-size:.85rem}.subject-label small{font-size:.76rem}
   .option {min-height:56px}.actions .action {flex:1 0 auto}
 }
+:root {
+  --ink:#162d29; --muted:#546761; --blue:#146150; --deep:#10352d;
+  --paper:#fffefb; --wash:#eef3ef; --line:#d9e3d9; --accent:#d9f4e0;
+  --success:#13593b; --error:#883c37;
+}
+body {background:radial-gradient(ellipse at 100% 0,#e4ede5,transparent 60%),var(--wash)}
+.layout {grid-template-columns:232px minmax(0,1fr)}
+.sidebar {padding:29px 15px 21px;background:#12342d;border-color:#12342d;color:#e5f2e7}
+.brand {color:white;font-size:1rem;margin:0 7px 29px}
+.brand-mark {border-radius:11px;background:#bff2b7;color:#17392c;font-weight:900}
+.nav {color:#daeade;min-height:49px;border:1px solid transparent}
+.nav span {color:#bde5c4;font-size:1.12rem}
+.nav.active,.nav:hover {background:#234a3e;color:white;border-color:#3c6052}
+.nav.active span {color:#d8ffce}
+.sidebar-note {color:#c8ddd0;border-color:#416355}
+.content {max-width:1220px;padding-top:26px}
+.bank {margin:17px 0 0;padding:10px 2px 0;border-top:1px solid var(--line);font-size:.87rem}
+.bank .secondary {min-height:38px;padding:6px 11px;border:0;background:transparent}
+.bank .secondary:hover {background:#dce8dd}
+.hero {background:radial-gradient(ellipse at 95% 110%,#23654a,transparent 62%),#12382f;color:#fff;padding:34px 34px 36px;box-shadow:0 9px 24px #14372a17}
+.hero h1 {font-size:clamp(2.5rem,5.3vw,4.3rem);letter-spacing:-.062em;line-height:1.01}
+.hero p {color:#e1ede3}
+.hero .eyebrow {color:#c8f0c4}
+.setup-hero {display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:end;gap:20px}
+.hero-count {justify-self:end;width:168px;padding:14px 16px;border-radius:13px;border:1px solid #77a589;background:#ffffff12;color:#e2f7e3}
+.hero-count strong {display:block;color:#e3ffcd;font-size:2rem;line-height:1.12;letter-spacing:-.07em;font-variant-numeric:tabular-nums}
+.hero-count span {font-size:.88rem}
+.setup-grid {grid-template-columns:minmax(0,1fr) 245px;gap:16px}
+.panel,.side-card {box-shadow:0 3px 12px #16372b09}
+.side-card {background:#f7faf4}
+.side-card h2 {font-size:1.25rem}
+.progress-counts {display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.progress-counts div {background:#eaf3e8;border-radius:10px;padding:9px 10px;font-size:.84rem;color:var(--muted)}
+.progress-counts strong {display:block;color:var(--ink);font-size:1.27rem}
+.side-card .secondary {width:100%}
+.subject-grid {gap:10px}
+.subject {background:#fff;min-height:75px;padding:12px;border-color:#d4dfd5}
+.subject:hover {background:#f2f8ef}
+.subject:has(input:checked) {background:#e7f5e7;border-color:#4f8c67;box-shadow:inset 0 0 0 1px #4f8c67}
+.subject:has(input:focus-visible),:focus-visible {outline-color:#28846a}
+.subject-code,.letter {background:#e2f0e5;color:#1a634a}
+.subject-code {width:37px;height:37px}
+.subject-label {font-size:.94rem}
+.fields {gap:13px}
+select {border-color:#bdcdbf}
+.action:hover {background:#104836}
+.secondary {border-color:#bfd0c3}
+.secondary:hover {background:#edf6ed}
+#setup .actions .action {min-width:170px}
+.study-session {max-width:830px;margin-inline:auto}
+.study-session .panel {padding:24px}
+.study-session .question {font-size:clamp(1.38rem,3.2vw,1.9rem);line-height:1.29}
+.topic-context {color:#2d684f;font-weight:750;font-size:.92rem;margin-bottom:8px}
+.session-meter {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px;margin-top:12px;color:var(--muted);font-size:.96rem}
+.session-meter p {margin:0}
+#timer {font-variant-numeric:tabular-nums;color:#284f3d;font-weight:750}
+.option {border-color:#cbd9ce;min-height:61px;font-size:1rem}
+.option:hover,.option[aria-pressed=true] {background:#edf7ed;border-color:#6c9d7c}
+.option.correct {background:#e4f5e9;border-color:#79aa8a}
+.option.wrong {background:#fff0ed;border-color:#d6a19a}
+.option-status {margin-left:auto;flex:none;font-size:.85rem;font-weight:745}
+.feedback {color:#173e2d}
+.stat {background:#e4f0e6}
+.session-actions {border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.mock-jump {white-space:nowrap;color:var(--muted);font-size:.88rem;display:flex;align-items:center;gap:8px}
+.mock-jump select {width:auto;min-height:40px;padding:5px 9px}
+@media(max-width:940px) {
+ .layout {grid-template-columns:188px minmax(0,1fr)}
+ .setup-grid {grid-template-columns:1fr}
+}
+@media(max-width:680px) {
+ .layout {display:block}
+ .content {padding:12px 12px calc(85px + env(safe-area-inset-bottom));}
+ .sidebar {height:auto;background:#12342d;padding:11px 12px;border:0}
+ .brand {margin:0 0 0 2px}
+ .sidebar nav {position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));background:#fffefb;border-top:1px solid #cad8cc;box-shadow:0 -4px 15px #12342d12}
+ .nav {padding:4px 2px;min-height:54px;flex-direction:column;justify-content:center;gap:0;text-align:center;color:#40594c;line-height:1.15;font-size:.78rem}
+ .nav span {color:#1b6d51;font-size:1.15rem}
+ .nav.active,.nav:hover {background:#e4f3e5;border-color:#d4e6d6;color:#174e39}
+ .nav.active span {color:#227552}
+ .nav-long {display:none}.nav-short{display:inline}
+ .hero {padding:20px 17px 22px}
+ .setup-hero {grid-template-columns:minmax(0,1fr);gap:0}
+ .hero h1 {font-size:2.45rem}
+ .hero-count {display:none}
+ .subject {padding:8px;min-height:66px}
+ .subject-code {width:28px;height:31px}
+ .subject-label {font-size:.85rem}
+ .fields {grid-template-columns:minmax(0,1fr) minmax(87px, .65fr)}
+ .fields .field:first-child {grid-column:1/-1}
+ .study-session .panel {padding:14px}
+ .option {min-height:56px;gap:8px}
+ .option-status {font-size:.72rem}
+ .session-heading .secondary {padding-inline:8px;font-size:.84rem}
+}
+@media(min-width:681px) {.nav-short{display:none}}
+
 </style>
 
 </head>
@@ -124,18 +221,19 @@ summary {cursor:pointer;font-weight:650}
 <aside class="sidebar">
   <a class="brand" href="./" aria-label="LEPT Review Room home"><span class="brand-mark" aria-hidden="true">LR</span><span>LEPT Review Room</span></a>
   <nav aria-label="Study modes" id="navigation">
-    <button class="nav active" data-mode="drill" aria-current="page"><span aria-hidden="true">◉</span>Practice drills</button>
-    <button class="nav" data-mode="mock"><span aria-hidden="true">▤</span>Mock tests</button>
-    <button class="nav" data-mode="flash"><span aria-hidden="true">▱</span>Flashcards</button>
-    <button class="nav progress-link" data-mode="progress"><span aria-hidden="true">◫</span>My progress</button>
+    <button class="nav active" data-mode="drill" aria-current="page"><span aria-hidden="true">◉</span><b class="nav-long">Practice drills</b><b class="nav-short">Drills</b></button>
+    <button class="nav" data-mode="mock"><span aria-hidden="true">▤</span><b class="nav-long">Mock tests</b><b class="nav-short">Mock tests</b></button>
+    <button class="nav" data-mode="flash"><span aria-hidden="true">▱</span><b class="nav-long">Flashcards</b><b class="nav-short">Flashcards</b></button>
+    <button class="nav progress-link" data-mode="progress"><span aria-hidden="true">◫</span><b class="nav-long">My progress</b><b class="nav-short">Progress</b></button>
   </nav>
   <p class="sidebar-note">9,030 questions across 4 sections</p>
 </aside>
 <main id="main">
   <div class="content">
+<div id="view"></div>
 <section class="bank" aria-label="Question bank"><p id="bank-status" role="status">Loading the question bank…</p>
 <input class="sr-only" type="file" id="bank-picker" accept=".csv,text/csv"><label class="secondary" for="bank-picker">Import another CSV</label></section>
-<div id="view"></div></div>
+</div>
   <p class="sr-only" id="announce" role="status"></p>
 </main>
 </div>
@@ -211,11 +309,11 @@ nav.addEventListener('click',event => {
   if (button) setMode(button.dataset.mode);
 });
 function showSetup(focus = true) {
-  const [title, description, tip] = modes[mode];
+  const [title, description] = modes[mode];
   const amounts = mode === 'mock' ? [10,25,50,100,150] : [5,10,20,30,50];
   const missedCount = Object.keys(progress.missed).length;
   const hasBank = data.size > 0;
-  replace(`<header class="hero"><p class="eyebrow">LET / LEPT review</p><h1>${title}</h1><p>${description}</p></header>
+  replace(`<header class="hero setup-hero"><div><p class="eyebrow">LET / LEPT review</p><h1>${title}</h1><p>${description}</p></div><div class="hero-count"><strong>9,030</strong><span>questions in the bank</span></div></header>
     <div class="setup-grid">
       <form id="setup" class="panel"><h2>Set up your session</h2>
         <fieldset class="subjects"><legend>Section</legend><div class="subject-grid">
@@ -230,7 +328,7 @@ function showSetup(focus = true) {
         <div class="actions"><button class="action" type="submit" ${hasBank?'':'disabled'}>Start ${mode==='mock'?'mock test':mode==='flash'?'flashcards':'drill'}</button></div>
         <p class="error" id="setup-error" role="alert"></p>
       </form>
-      <aside class="side-card"><h2>How it works</h2><p>${tip}</p><p class="session-meta">${number(progress.history.length)} saved ${plural(progress.history.length,'session')} · ${number(missedCount)} to revisit</p></aside>
+      <aside class="side-card"><h2>Your study record</h2><div class="progress-counts"><div><strong>${number(progress.history.length)}</strong>Sessions</div><div><strong>${number(missedCount)}</strong>To revisit</div></div><button class="secondary" data-action="progress">View progress</button></aside>
     </div>`,focus);
   const form = view.querySelector('#setup');
   const fillTopics = () => {
@@ -297,7 +395,7 @@ function showQuestion(focus = true) {
   const mock = mode==='mock';
   const locked = !mock && selected!==null;
   const choiceMarkup = flash ? `<ol class="flash-options" type="A">${current.choices.map(choice => `<li>${escape(choice.text)}</li>`).join('')}</ol>` :
-    `<div class="options" aria-label="Answer choices">${current.choices.map((choice,i) => `<button type="button" class="option ${locked&&choice.correct?'correct':locked&&i===selected?'wrong':''}" data-choice="${i}" aria-pressed="${selected===i}" ${locked?'disabled':''}><span class="letter">${letters[i]}</span><span>${escape(choice.text)}</span></button>`).join('')}</div>`;
+    `<div class="options" aria-label="Answer choices">${current.choices.map((choice,i) => `<button type="button" class="option ${locked&&choice.correct?'correct':locked&&i===selected?'wrong':''}" data-choice="${i}" aria-pressed="${selected===i}" ${locked?'disabled':''}><span class="letter">${letters[i]}</span><span>${escape(choice.text)}</span>${locked&&choice.correct?'<span class="option-status">Correct</span>':locked&&i===selected?'<span class="option-status">Your answer</span>':''}</button>`).join('')}</div>`;
   let controls;
   if (flash) controls = revealed
     ? '<button class="secondary" data-action="again">Review again</button><button class="action" data-action="knew">I knew it</button>'
@@ -305,11 +403,11 @@ function showQuestion(focus = true) {
   else if (mock) controls = `<button class="secondary" data-action="back" ${index===0?'disabled':''}>Previous</button><button class="secondary" data-action="next" ${index===questions.length-1?'disabled':''}>Next</button><button class="action" data-action="submit">Submit test</button>`;
   else controls = `<button class="action" data-action="next" ${locked?'':'disabled'}>${index===questions.length-1?'See results':'Next question'}</button>`;
   replace(`<section class="study-session"><div class="session-heading"><h1>${modes[mode][0]}</h1><button class="secondary" data-action="leave">End session</button></div>
-    <p class="muted">${sections[session.section][0]} · ${flash?'Card':'Question'} ${index+1} of ${questions.length}${mock?` · ${answered} answered`:''} ${session.deadline?'<span id="timer"></span>':''}</p>
+    <div class="session-meter"><p>${sections[session.section][0]} · ${flash?'Card':'Question'} ${index+1} of ${questions.length}${mock?` · ${answered} answered`:''} </p>${session.deadline?'<span id="timer"></span>':''}</div>
     <progress max="${questions.length}" value="${answered}" aria-label="Questions answered"></progress>
-    <article class="panel"><p class="muted">${escape(current.topic)}</p><h2 class="question">${escape(current.stem)}</h2>${choiceMarkup}
+    <article class="panel"><p class="topic-context">${escape(current.topic)}</p><h2 class="question">${escape(current.stem)}</h2>${choiceMarkup}
     ${flash&&revealed?explanation(current,'Answer:'):locked?explanation(current,current.choices[selected].correct?'Correct.':'Correct answer:',!current.choices[selected].correct):''}
-    <div class="actions">${controls}</div></article></section>`,focus);
+    <div class="actions session-actions">${controls}${mock?`<label class="mock-jump">Go to <select id="mock-jump" aria-label="Go to question">${questions.map((_,i)=>`<option value="${i}" ${i===index?'selected':''}>${i+1}${answers[i]!==null?' · answered':''}</option>`).join('')}</select></label>`:''}</div></article></section>`,focus);
   updateTimer();
 }
 function isCorrect(session,index) {
@@ -359,6 +457,11 @@ function updateTimer() {
   if (timer) timer.textContent = ` · Time left ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 }
 setInterval(updateTimer,1000);
+view.addEventListener('change',event => {
+  if (event.target.id!=='mock-jump'||!session||session.finished) return;
+  session.index=Number(event.target.value);
+  showQuestion();
+});
 view.addEventListener('click',event => {
   const button = event.target.closest('button');
   if (!button) return;
